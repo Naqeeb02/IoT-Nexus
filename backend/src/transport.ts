@@ -1,3 +1,5 @@
+import { tankReceiver } from "./services/tank.js";
+import { tankTopics } from "@nexus/shared";
 import mqtt from "mqtt";
 import {
   acknowledgement,
@@ -47,6 +49,7 @@ export function startTransport(
 ) {
   const client = mqtt.connect(url, mqttOptions("api", password));
   // A running development watcher may still have the pre-migration client.
+  const tank = tankReceiver(db, client, changed);
   const incidents = "trackingKey" in Prisma.AlertScalarFieldEnum;
   const seen = new Map<string, number>();
   function failed(err: unknown) {
@@ -63,6 +66,8 @@ export function startTransport(
   client.on("connect", () => {
     client.subscribe(
       [
+        tankTopics.health,
+        tankTopics.sample,
         topics.response,
         syncTopics.request,
         "nexus/+/+/telemetry",
@@ -83,23 +88,27 @@ export function startTransport(
     const payload = {
       ...stamp(),
       requestId,
-      devices: devices.map((d) => ({
-        userId: d.ownerId,
-        room: d.locationId,
-        generation: d.configuration!.generation,
-        settings: settings.parse(d.configuration!.simulation),
-        previous: report.safeParse(d.state?.attributes).data ?? null,
-        deviceId: d.id,
-        type: d.type,
-        intervalSeconds: d.configuration!.intervalSeconds,
-        desired: d.configuration!.desired,
-        channels: d.sensors.map((s) => ({
-          metric: s.metric,
-          unit: s.unit,
-          minimum: s.minimum?.toNumber() ?? null,
-          maximum: s.maximum?.toNumber() ?? null,
+      devices: devices
+        .filter(
+          (d) => !settings.parse(d.configuration!.simulation).lab?.external,
+        )
+        .map((d) => ({
+          userId: d.ownerId,
+          room: d.locationId,
+          generation: d.configuration!.generation,
+          settings: settings.parse(d.configuration!.simulation),
+          previous: report.safeParse(d.state?.attributes).data ?? null,
+          deviceId: d.id,
+          type: d.type,
+          intervalSeconds: d.configuration!.intervalSeconds,
+          desired: d.configuration!.desired,
+          channels: d.sensors.map((s) => ({
+            metric: s.metric,
+            unit: s.unit,
+            minimum: s.minimum?.toNumber() ?? null,
+            maximum: s.maximum?.toNumber() ?? null,
+          })),
         })),
-      })),
     };
     if (client.connected)
       await client.publishAsync(syncTopics.snapshot, JSON.stringify(payload), {
@@ -107,6 +116,8 @@ export function startTransport(
       });
   }
   async function receive(path: string, body: string) {
+    if (path === tankTopics.sample || path === tankTopics.health)
+      return tank.receive(path, body);
     if (path === syncTopics.request) {
       const req = decode(envelope, body);
       if (req && fresh(req.timestamp)) await sync(req.id);
@@ -135,6 +146,7 @@ export function startTransport(
     if (!device) return;
     const config = settings.parse(device.configuration?.simulation);
     const lab = config.lab;
+    if (lab?.external) return;
     if (
       channel === "telemetry" &&
       (lab?.paused ||
@@ -178,18 +190,32 @@ export function startTransport(
           return;
       }
       const connectivity = packet.online ? "ONLINE" : "OFFLINE";
-      await db.deviceState.upsert({
-        where: { deviceId },
-        update: {},
-        create: { deviceId, connectivity, lastSeenAt: time, attributes },
-      });
-      await db.deviceState.updateMany({
-        where: {
-          deviceId,
-          OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: time } }],
-        },
-        data: { connectivity, lastSeenAt: time, attributes },
-      });
+      const saveStatus = async (tx: Prisma.TransactionClient) => {
+        if (lab) {
+          await tx.$queryRaw`SELECT id FROM "Device" WHERE id=${deviceId}::uuid FOR NO KEY UPDATE`;
+          if (
+            !(await tx.deviceConfiguration.findFirst({
+              where: { deviceId, generation: device.configuration!.generation },
+            }))
+          )
+            return false;
+        }
+        await tx.deviceState.upsert({
+          where: { deviceId },
+          update: {},
+          create: { deviceId, connectivity, lastSeenAt: time, attributes },
+        });
+        await tx.deviceState.updateMany({
+          where: {
+            deviceId,
+            OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: time } }],
+          },
+          data: { connectivity, lastSeenAt: time, attributes },
+        });
+        return true;
+      };
+      if (!(lab ? await db.$transaction(saveStatus) : await saveStatus(db)))
+        return;
       if (incidents && !lab?.paused) await deviceHealth(db, deviceId);
       if (lab)
         record(
@@ -263,6 +289,15 @@ export function startTransport(
       )
         return;
       const inserted = await db.$transaction(async (tx) => {
+        if (lab) {
+          await tx.$queryRaw`SELECT id FROM "Device" WHERE id=${deviceId}::uuid FOR NO KEY UPDATE`;
+          if (
+            !(await tx.deviceConfiguration.findFirst({
+              where: { deviceId, generation: device.configuration!.generation },
+            }))
+          )
+            return { count: 0 };
+        }
         const result = await tx.sensorReading.createMany({
           data: [
             {
@@ -417,6 +452,7 @@ export function startTransport(
     return device;
   }
   const transport = {
+    tank,
     client,
     changed,
     stop() {
@@ -486,7 +522,7 @@ export function startTransport(
     ) {
       const d = await owned(deviceId, user);
       const lab = settings.parse(d.configuration?.simulation ?? {}).lab;
-      if (lab?.paused || (tag && d.type !== "rfid"))
+      if (lab?.external || lab?.paused || (tag && d.type !== "rfid"))
         throw new ApiError(409, "UNAVAILABLE", "Device unavailable or paused.");
       if (
         state !== undefined &&

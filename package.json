@@ -11,6 +11,8 @@
   "scripts": {
     "start": "node scripts/native.mjs",
     "stop": "node scripts/native.mjs --stop",
+    "tank:setup": "node scripts/tank-setup.mjs",
+    "test:tank": "tsx tests/lab/live-tank.ts",
     "mqtt:setup": "node scripts/setup-mqtt.mjs",
     "test:mqtt": "vitest run tests/mqtt",
     "auth:setup": "node scripts/setup-auth.mjs",

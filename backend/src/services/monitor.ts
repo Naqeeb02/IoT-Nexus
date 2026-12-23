@@ -164,12 +164,16 @@ export function monitoring(db: PrismaClient) {
             unit: reading?.unit ?? "",
             value: actuator
               ? (actual?.value ?? null)
-              : (r?.tag ?? r?.value ?? null),
+              : actual?.tank?.condition === "ERROR"
+                ? null
+                : (r?.tag ?? r?.value ?? null),
             at: actuator
               ? actual
                 ? lastSeen
                 : null
-              : (r?.at?.toISOString() ?? null),
+              : actual?.tank?.condition === "ERROR"
+                ? null
+                : (r?.at?.toISOString() ?? null),
           };
         },
       );

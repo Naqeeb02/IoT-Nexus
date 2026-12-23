@@ -192,6 +192,9 @@ model Sensor {
 }
 
 model SensorReading {
+  source String @default("Internal") @db.VarChar(16)
+  distanceCm Decimal? @db.Decimal(5, 1)
+  pumpOn Boolean?
   messageId  String?  @unique @db.Uuid
   id         BigInt   @id @default(autoincrement())
   sensorId   String   @db.Uuid

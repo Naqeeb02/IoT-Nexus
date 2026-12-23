@@ -118,6 +118,7 @@ export async function measurement(
   generation: number,
   at: Date,
   value: number | string,
+  condition?: string,
 ) {
   const d = await source(tx, deviceId);
   const c = d?.configuration;
@@ -133,9 +134,10 @@ export async function measurement(
   const ttl = Math.min(30000, Math.max(10000, c.intervalSeconds * 2000 + 5000));
   if (
     s.lab?.paused ||
-    s.mode === "Device Failure" ||
-    s.disconnected ||
-    s.lossPercent === 100 ||
+    (!s.lab?.external &&
+      (s.mode === "Device Failure" ||
+        s.disconnected ||
+        s.lossPercent === 100)) ||
     !fresh(at.toISOString(), ttl) ||
     (s.lab && at < new Date(s.lab.resetAt))
   )
@@ -189,20 +191,45 @@ export async function measurement(
   });
   if (last?.observedAt.getTime() !== at.getTime()) return;
   if (d.type === "water") {
-    const low = value < 20,
-      high = value >= 95;
+    const external = !!s.lab?.external;
+    const low = external ? condition === "LOW" : value < 20,
+      high = external ? condition === "FULL" : value >= 95;
     if (!low)
-      await clear(tx, deviceId, ["WATER_LOW"], "Water reached at least 20%.");
+      await clear(
+        tx,
+        deviceId,
+        ["WATER_LOW"],
+        "Water recovered above the low range.",
+      );
     if (!high)
-      await clear(tx, deviceId, ["WATER_OVERFLOW"], "Water fell below 95%.");
+      await clear(
+        tx,
+        deviceId,
+        ["WATER_OVERFLOW"],
+        "Water fell below the high range.",
+      );
+    if (external && !high)
+      await clear(tx, deviceId, ["THRESHOLD"], "Tank below full level.");
     if (low || high)
       await raise(tx, d, {
-        type: low ? "WATER_LOW" : "WATER_OVERFLOW",
-        severity: low ? "WARNING" : "CRITICAL",
+        type: low ? "WATER_LOW" : external ? "THRESHOLD" : "WATER_OVERFLOW",
+        severity: low ? "WARNING" : external ? "INFO" : "CRITICAL",
         actual: value + "%",
-        threshold: low ? "< 20%" : "≥ 95%",
+        threshold: external
+          ? low
+            ? "< 30%"
+            : ">= 90%"
+          : low
+            ? "< 20%"
+            : "≥ 95%",
         observedAt: at,
-        message: low ? "Low water level (<20%)" : "Overflow risk (≥95%)",
+        message: external
+          ? low
+            ? "Tinkercad low water"
+            : "Tinkercad tank full"
+          : low
+            ? "Low water level (<20%)"
+            : "Overflow risk (≥95%)",
       });
     return;
   }

@@ -1,3 +1,4 @@
+import { startBridge } from "../../tinkercad-bridge/index.js";
 import { fork, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -26,7 +27,7 @@ const reservation = createServer().listen(0, "127.0.0.1");
 await once(reservation, "listening");
 const port = (reservation.address() as { port: number }).port;
 await new Promise<void>((done) => reservation.close(() => done()));
-const { config: conf, api, simulator } = brokerFixture(port);
+const { config: conf, api, simulator, tank } = brokerFixture(port);
 const broker = spawn(
   existsSync(".local/broker/mosquitto.exe")
     ? ".local/broker/mosquitto.exe"
@@ -35,6 +36,7 @@ const broker = spawn(
   { windowsHide: true, stdio: "inherit" },
 );
 const endpoint = "mqtt://127.0.0.1:" + port;
+if (process.argv.includes("--tank")) startBridge(endpoint, tank);
 const sim = fork("simulator/src/index.ts", [], {
   execArgv: ["--import", "tsx"],
   env: { ...process.env, MQTT_URL: endpoint, MQTT_SIM_PASSWORD: simulator },

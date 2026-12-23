@@ -129,6 +129,7 @@ async function stopOwned() {
   const owned = records();
   for (const name of [
     "frontend",
+    "bridge",
     "simulator",
     "backend",
     "broker",
@@ -370,6 +371,21 @@ async function main() {
         "tsx",
         resolve("simulator/src/index.ts"),
       ]);
+  }
+  if (env.MQTT_TANK_PASSWORD) {
+    if (await listening(41883)) {
+      if (!starting("bridge"))
+        throw Error("Tank bridge port 41883 is occupied.");
+    } else if (!starting("bridge"))
+      start("bridge", process.execPath, [
+        "--import",
+        "tsx",
+        resolve("tinkercad-bridge/start.ts"),
+      ]);
+    await waitFor(
+      "Tank bridge",
+      async () => (await request(41883, "/health"))?.service === "nexus-tank",
+    );
   }
   if (!webUp)
     start("frontend", process.execPath, [

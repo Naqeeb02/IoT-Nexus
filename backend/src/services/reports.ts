@@ -26,7 +26,8 @@ export const headers = {
     "id deviceId key device location scenario type severity message actual threshold createdAt acknowledgedAt resolvedAt resolutionReason status",
   automation:
     "id ruleId rule executedAt outcome detail observed devices locations",
-  readings: "messageId id name key type location scenario at unit value event",
+  readings:
+    "messageId id name key type location scenario at unit value event source distanceCm pumpOn",
 };
 export function context(f: Filters) {
   return [

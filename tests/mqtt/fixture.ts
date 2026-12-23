@@ -9,10 +9,15 @@ export function brokerFixture(port: number) {
   const path = ".local/mqtt/fixture-" + randomUUID();
   const config = path + ".conf";
   const api = randomBytes(32).toString("hex");
+  const tank = randomBytes(32).toString("hex");
   const simulator = randomBytes(32).toString("hex");
-  writeFileSync(path, "api:" + api + "\nsimulator:" + simulator + "\n", {
-    flag: "wx",
-  });
+  writeFileSync(
+    path,
+    "api:" + api + "\nsimulator:" + simulator + "\ntank:" + tank + "\n",
+    {
+      flag: "wx",
+    },
+  );
   try {
     const binary = ".local/broker/mosquitto_passwd.exe";
     execFileSync(
@@ -30,5 +35,5 @@ export function brokerFixture(port: number) {
       .replace("listener 1883", "listener " + port)
       .replace(".local/mqtt/passwords", path),
   );
-  return { config, api, simulator };
+  return { config, api, simulator, tank };
 }

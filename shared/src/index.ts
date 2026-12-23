@@ -4,6 +4,7 @@ export * from "./mqtt.js";
 export * from "./monitor.js";
 export * from "./rules.js";
 export * from "./lab.js";
+export * from "./tank.js";
 export * from "./alerts.js";
 export const topics = {
   request: "nexus/v1/health/request",

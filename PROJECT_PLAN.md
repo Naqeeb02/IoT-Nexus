@@ -1,5 +1,9 @@
 # IoT Nexus roadmap
 
+## Phase 11C · Feature branch
+
+The optional one-way Tinkercad feed reached the existing tank through MQTT. [Review the remaining manual checks](TINKERCAD_TEST_REPORT.md) before approving a merge. Phase 12 is on hold.
+
 Development, testing, demonstration and acceptance target the provisioned Windows laptop with native Node.js, PostgreSQL and Mosquitto. Verify the frontend, API, database, authenticated broker and independent simulator. Repeating `npm.cmd start` should reuse healthy services. Docker verification is **Not Applicable**. Compose remains optional and inactive.
 
 Phase 11B consolidated the deferred incident, analytics and integration work. See [the final audit](FINAL_AUDIT.md) and [test history](TEST_REPORT.md). Phase 12 remains on hold until personal verification and explicit approval.

@@ -1,5 +1,9 @@
 # Progress
 
+## Phase 11C · Water integration
+
+Verified real serial output before integrating. Implemented optional source switching, Arduino-controlled pump reporting, alert thresholds, activity and reading provenance. Verified live capture, recovery and return to internal simulation on isolated services. Backed up and restored a separate copy before the native upgrade. Review [test limits](TINKERCAD_TEST_REPORT.md) and [personal setup](TINKERCAD_SETUP.md). No merge or Phase 12.
+
 ## Phase 11B · Consolidated audit
 
 Completed the native Windows regression across Phases 0–10B and the additional topology, activity, settings, admin and launcher work referred to as 10C. All 113 final automated cases passed. See [FINAL_AUDIT.md](FINAL_AUDIT.md) for evidence, defects, outstanding checks and personal acceptance. The earlier audit and deferred entries below are historical.

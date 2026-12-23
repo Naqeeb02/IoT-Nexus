@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "IoT Nexus · Water tank",
+  "version": "1.0.0",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.tinkercad.com/things/j26pjWaZqnu*"],
+      "all_frames": true,
+      "js": ["reader.js"]
+    }
+  ]
+}

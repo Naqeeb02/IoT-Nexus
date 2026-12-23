@@ -1,5 +1,9 @@
 # Verification history
 
+## Phase 11C · Water bridge
+
+[Live circuit and regression evidence](TINKERCAD_TEST_REPORT.md) covers 129 automated cases across related runs and a separate live Chromium workflow. Earlier results are historical.
+
 ## Phase 11B · Final regression
 
 The previous 100 tests are historical. The final run passed 113 tests with zero failures and zero skips. The following times include npm startup. See [the final audit](FINAL_AUDIT.md) for acceptance limits, fixes, report inspection and performance.

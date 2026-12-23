@@ -65,11 +65,11 @@ export function analysis(tx: Tx, owner: string, f: Filters) {
     " OR ",
   );
   const readings = sql`${fleet}, samples AS (
- SELECT d.id,r."messageId",r."observedAt" AS at,s.unit,r.value AS n,NULL::text AS event
+ SELECT d.id,r."messageId",r."observedAt" AS at,s.unit,r.value AS n,NULL::text AS event,r.source,r."distanceCm",r."pumpOn"
  FROM fleet d JOIN "Sensor" s ON s."deviceId"=d.id AND s.metric=d.type JOIN "SensorReading" r ON r."sensorId"=s.id
  WHERE r."observedAt">=${start} AND r."observedAt"<${end} AND r."messageId" IS NOT NULL AND (${valid})
  UNION ALL
- SELECT d.id,e."messageId",e."observedAt",CASE WHEN d.type='motion' THEN 'boolean' ELSE 'UID' END,NULL::numeric,e.value
+ SELECT d.id,e."messageId",e."observedAt",CASE WHEN d.type='motion' THEN 'boolean' ELSE 'UID' END,NULL::numeric,e.value,'Internal',NULL,NULL
  FROM fleet d JOIN "DeviceEvent" e ON e."deviceId"=d.id AND e.kind=d.type
  WHERE e."observedAt">=${start} AND e."observedAt"<${end}
  AND ((e.kind='motion' AND e.value IN ('1','0')) OR (e.kind='rfid' AND e.value ~ '^[A-Za-z0-9_-]{1,64}$'))
@@ -102,7 +102,7 @@ export function analysis(tx: Tx, owner: string, f: Filters) {
  greatest(0,lifetime-"onlineSec"-"downSec"-"pausedSec"-"stoppedSec")::float8 AS "unknownSec",
  (100*"onlineSec"/nullif("onlineSec"+"downSec",0))::float8 AS "uptimePct" FROM totals ORDER BY name,key`;
   const raw = {
-    readings: sql`${readings} SELECT s."messageId",d.id,d.name,d.key,d.type,d.location,d.scenario,s.at,s.unit,s.n::float8 AS value,s.event FROM samples s JOIN fleet d ON d.id=s.id ORDER BY s.at DESC,s."messageId"`,
+    readings: sql`${readings} SELECT s."messageId",d.id,d.name,d.key,d.type,d.location,d.scenario,s.at,s.unit,s.n::float8 AS value,s.event,s.source,s."distanceCm"::float8 AS "distanceCm",s."pumpOn"::text AS "pumpOn" FROM samples s JOIN fleet d ON d.id=s.id ORDER BY s.at DESC,s."messageId"`,
     alerts: sql`${alerts} SELECT * FROM incidents ORDER BY "createdAt" DESC,id`,
     automation: sql`${runs} SELECT * FROM runs ORDER BY "executedAt" DESC,id`,
     inventory: sql`SELECT id,name,key,type,location,scenario,status FROM (${performance}) p ORDER BY name,key`,

@@ -1,5 +1,9 @@
 # IoT Nexus
 
+## Phase 11C · Optional Tinkercad input
+
+Use [setup and rehearsal](TINKERCAD_SETUP.md) for the existing Smart Water Management screen. [Architecture](TINKERCAD_INTEGRATION.md) and [live evidence](TINKERCAD_TEST_REPORT.md) describe the one-way Arduino feed. This checkout needs nine migrations. On the audited Windows installation the ninth migration and bridge credentials have already been applied. Older phase notes below describe earlier states.
+
 ## Phase 11B · Windows demonstration
 
 See the [final audit and personal checklist](FINAL_AUDIT.md). The audit used disposable identities, separate clusters and dedicated brokers. It did not migrate the development database. Check `npm.cmd run db:status` against the intended native cluster before the first demonstration. Do not reset or reseed it. Keep a backup before applying pending migrations. Existing lab rules remain unchanged. Start a fresh classroom with a new test account to demonstrate the new fan and inactivity rules.

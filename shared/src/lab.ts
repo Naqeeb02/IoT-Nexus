@@ -33,6 +33,13 @@ export type LabDevice = {
   command: string | null;
 };
 export type LabView = {
+  external?: boolean;
+  tank?: {
+    level: number | null;
+    distance: number | null;
+    condition: string;
+    pump: string;
+  };
   phase: "Ready" | "Running" | "Paused";
   devices: LabDevice[];
   events: LabEvent[];

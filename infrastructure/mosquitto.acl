@@ -1,4 +1,7 @@
 user api
+topic read nexus/v1/tank/sample
+topic read nexus/v1/tank/health
+topic write nexus/v1/tank/grant
 topic read nexus/+/+/telemetry
 topic read nexus/+/+/status
 topic read nexus/+/+/ack
@@ -17,6 +20,11 @@ topic read nexus/v1/config/snapshot
 topic write nexus/v1/config/request
 topic read nexus/v1/health/request
 topic write nexus/v1/health/response
+
+user tank
+topic write nexus/v1/tank/sample
+topic write nexus/v1/tank/health
+topic read nexus/v1/tank/grant
 
 user probe
 topic write nexus/v1/health/broker

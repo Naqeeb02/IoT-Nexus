@@ -1,5 +1,9 @@
 # Phase 10B database
 
+## Phase 11C addendum
+
+SensorReading now records source, distanceCm and pumpOn. Existing internal rows receive the Internal default. A Tinkercad row requires both a distance between 2 and 400 cm and a reported pump flag. The relationships remain unchanged. Active lab source sessions are identified inside DeviceConfiguration.simulation.lab.external. The pairing secret is never stored there.
+
 The [analytics migration](../backend/prisma/migrations/20261223001100_analytics/migration.sql) adds User.active and User.preferences. DevicePeriod stores non-overlapping status intervals, the last observation and optional end. A partial unique index permits one open interval per device. ActivityLog stores actor, device, action, resource ID and outcome. Existing data is retained. Collection begins at deployment.
 
 # Phase 10A database

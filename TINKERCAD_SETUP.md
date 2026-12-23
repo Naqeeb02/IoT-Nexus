@@ -1,0 +1,29 @@
+# Tinkercad setup and rehearsal
+
+The native Windows installation used for Phase 11C already has the additional broker identity and ninth migration. On this checkout run `npm.cmd start` from the repository root. Check [bridge health](http://127.0.0.1:41883/health). The default internal simulation does not require an extension.
+
+## Connect the shared circuit
+
+1. In Edge open `edge://extensions` or in Chrome open `chrome://extensions`. Enable developer mode, choose **Load unpacked**, then select the repository's **tinkercad-extension** folder. Review the requested access before accepting. Pin **IoT Nexus · Water tank**.
+2. Open the original shared link for circuit `j26pjWaZqnu`. Reload an already open tab. Use the shared simulation view. Choose **Simulate** and **Start Simulation**. Open Code and Serial Monitor if necessary. Keep the Arduino sketch unchanged at 9600 baud.
+3. In [Simulation Lab](http://127.0.0.1:5173/simulation) sign in, choose **Smart Water Management** and start or resume the scenario. Choose **Tinkercad**. Copy the private pairing code.
+4. With the Tinkercad tab active, open the extension, paste the code and click **Connect this tab**. Keep both views visible. The app should show Connected only after receiving a fresh sample.
+5. Select the ultrasonic sensor. Move its round target to about 91 cm, 55 cm and 13 cm. Expect approximately 10%, 50% and 97%. The pump should stay on at 55 cm after LOW and off at 55 cm after FULL. Turning on the motor does not move the target for you.
+6. Stop simulation. Check for stale readings and then disconnection. Restart with the same tab. Review the MQTT console, alerts and reading history. Download a readings CSV covering both sources.
+7. Choose **Internal Simulator** to restore Nexus control. Disconnect the extension. Use `npm.cmd stop` before shutting down Windows.
+
+## Troubleshooting
+
+- Bridge unavailable — check the local health link, port 41883, broker and `.local/bridge.log`. A running broker needs a restart to pick up new permissions.
+- Waiting or stale — verify that the target is moving and that the Serial Monitor is printing. Keep the tab visible. Reload the shared circuit after loading the extension. Check extension access to Tinkercad and loopback.
+- Not configured — use **Pair again** after API restart, expiry or switching tabs. A new code supersedes the previous one. Connection state and telemetry are separate.
+- Sensor error — check echo, calibration and wiring. The application cannot infer a level from an absent echo.
+- If the shared page changes, inspect the Serial Monitor element before updating the extension. Never enter your IoT Nexus password in the extension.
+
+## Another provisioned checkout
+
+Back up the database first. With the native PostgreSQL instance running and app watchers stopped, run `npm.cmd run db:migrate`. For a checkout with the existing MQTT setup, stop Mosquitto and run `npm.cmd run tank:setup` once to append a dedicated credential, then run `npm.cmd start`. Existing credentials are retained. The setup deliberately refuses to replace an existing tank account.
+
+## Rollback
+
+Switch every paired tank back to Internal Simulator first, disconnect the extension and stop the feature launcher. Keep a fresh database backup. Use `git switch master`, then `npm.cmd start`. The additive columns can stay. Do not reset PostgreSQL or restore over live data. The pre-feature archive contains private data. For recovery extract it into a new directory and start that copy on a different loopback port using PostgreSQL 17. Compare records before considering any replacement. Reverting code alone never reverts database contents.

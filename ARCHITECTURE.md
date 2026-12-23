@@ -1,5 +1,9 @@
 # IoT Nexus architecture
 
+## Phase 11C
+
+The [external water source](TINKERCAD_INTEGRATION.md) uses a scoped Manifest V3 extension, authenticated local bridge and dedicated MQTT permissions. Source changes rotate generations for the selected pair. The browser never generates sensor data.
+
 ## Phase 11B · Reliability
 
 The PostgreSQL adapter requests UTC sessions. A per-transaction queue serializes raw queries on one client while retaining pool concurrency. Room snapshots use one owner-scoped query for the latest commands, acknowledgements and observations. Simulator schedules advance from the preceding deadline and skip missed slots. New classroom rules stop cooling below 30 °C. New classroom and home rules turn off lights after 300 continuous seconds without motion. Existing definitions are preserved.

@@ -148,7 +148,12 @@ export function automation(db: PrismaClient, dispatch: Dispatch) {
         ({ input }) =>
           ![...input.conditions, ...input.actions].some(({ deviceId }) => {
             const config = inventory.get(deviceId)?.configuration;
-            return config && settings.parse(config.simulation).lab?.paused;
+            const lab = config && settings.parse(config.simulation).lab;
+            return (
+              lab?.paused ||
+              (lab?.external &&
+                input.actions.some((a) => a.deviceId === deviceId))
+            );
           }),
       )
       .map(({ row, input }) => {

@@ -238,7 +238,9 @@ export async function labSnapshot(
               ? "Online"
               : "Offline";
     const sample =
-      latest?.observedAt && latest.value !== null
+      !(meta.external && checkpoint?.tank?.condition === "ERROR") &&
+      latest?.observedAt &&
+      latest.value !== null
         ? { observedAt: latest.observedAt, value: latest.value }
         : null;
     const value =
@@ -253,7 +255,9 @@ export async function labSnapshot(
           : null;
     const confirmed =
       !!online &&
-      (!command || (ack?.outcome === "SUCCESS" && ack.detail === value));
+      (meta.external !== undefined ||
+        !command ||
+        (ack?.outcome === "SUCCESS" && ack.detail === value));
     return {
       id: d.id,
       type,
@@ -293,6 +297,12 @@ export async function labSnapshot(
     where: { deviceId: { in: [...ids] }, ...waterAlerts },
   });
   return {
+    external: !!meta.external,
+    tank: meta.external
+      ? report.safeParse(
+          rows.find((r) => r.device.type === "water")?.device.state?.attributes,
+        ).data?.tank
+      : undefined,
     phase: meta.paused ? "Paused" : "Running",
     devices,
     events: events(ownerId, ids, meta.resetAt),
@@ -303,6 +313,7 @@ export async function labSnapshot(
       enabled: r.enabled,
       active:
         r.enabled &&
+        !meta.external &&
         !meta.paused &&
         !!(r.memory as { latched?: boolean }).latched,
       last: r.executions[0]?.outcome ?? r.executions[0]?.detail ?? null,
@@ -316,6 +327,7 @@ const mode = z.enum([
   "Network Failure",
 ]);
 const action = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("source"), external: z.boolean() }),
   z.strictObject({ action: z.enum(["start", "pause", "resume", "reset"]) }),
   z.strictObject({
     action: z.literal("mode"),
@@ -339,6 +351,17 @@ export function labRouter(
   transport: ReturnType<typeof startTransport>,
 ) {
   const router = Router();
+  router.get("/water/connection", async (_req, res) => {
+    const rows = await members(db, res.locals.identity.user.id, "water");
+    const id = settings.parse(rows[0]?.device.configuration?.simulation ?? {})
+      .lab?.external;
+    res.json({
+      data: {
+        available: transport.tank.available(),
+        paired: !!id && transport.tank.paired(id),
+      },
+    });
+  });
   router.get("/:key", async (req, res) => {
     const data = await labSnapshot(
       db,
@@ -367,6 +390,15 @@ export function labRouter(
       res.status(202).json({ data, requestId: res.locals.requestId });
       return;
     }
+    const session =
+      input.action === "source" && input.external ? randomUUID() : undefined;
+    let previous: string | undefined;
+    if (session && !transport.tank.available())
+      throw new ApiError(
+        503,
+        "BRIDGE_OFFLINE",
+        "Start the Tinkercad bridge first.",
+      );
     await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT set_config('nexus.actor',${user.id},true)`;
       await tx.$queryRaw`SELECT id FROM "User" WHERE id=${ownerId}::uuid FOR UPDATE`;
@@ -376,6 +408,16 @@ export function labRouter(
         return;
       }
       if (!rows.length) throw reject();
+      previous = settings.parse(rows[0].device.configuration!.simulation).lab
+        ?.external;
+      if (previous && input.action !== "source") throw reject();
+      if (
+        input.action === "source" &&
+        (key !== "water" ||
+          rows.length !== 2 ||
+          rows.some((r) => !r.device.configuration?.enabled))
+      )
+        throw reject();
       const paused = settings.parse(rows[0].device.configuration!.simulation)
         .lab?.paused;
       if (
@@ -416,6 +458,33 @@ export function labRouter(
           type = d.type!,
           s = settings.parse(d.configuration!.simulation);
         if (!s.lab || s.lab.key !== key) throw reject();
+        if (input.action === "source") {
+          if (paused) throw reject();
+          await clearDevice(tx, d.id, "Tank source switched.");
+          await tx.deviceConfiguration.update({
+            where: { deviceId: d.id },
+            data: {
+              generation: { increment: 1 },
+              simulation: settings.parse({
+                ...s,
+                lab: { ...s.lab, resetAt, external: session },
+              }),
+            },
+          });
+          await tx.deviceState.updateMany({
+            where: { deviceId: d.id },
+            data: { attributes: {}, lastSeenAt: null, connectivity: "UNKNOWN" },
+          });
+          await tx.activityLog.create({
+            data: {
+              actorId: ownerId,
+              deviceId: d.id,
+              action: "tank.source",
+              metadata: { source: session ? "Tinkercad" : "Internal" },
+            },
+          });
+          continue;
+        }
         if (input.action === "mode") {
           if (input.deviceId !== d.id) continue;
           if (s.lab.paused) throw reject();
@@ -487,7 +556,13 @@ export function labRouter(
         });
       }
     });
+    if (previous) transport.tank.revoke(previous);
     transport.changed?.(ownerId);
+    if (session) {
+      const code = await transport.tank.pair(session, ownerId);
+      res.set("Cache-Control", "no-store").json({ data: { code } });
+      return;
+    }
     res.status(204).end();
   });
   return router;

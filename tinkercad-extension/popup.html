@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Nexus tank</title>
+  <style>
+    body {
+      font: 14px system-ui;
+      width: 260px;
+      background: #11233b;
+      color: white;
+      padding: 14px;
+    }
+    input,
+    button {
+      padding: 9px;
+      border: 0;
+      border-radius: 6px;
+      margin: 5px 0;
+    }
+    button {
+      background: #53e2cd;
+      cursor: pointer;
+    }
+    input {
+      width: 90%;
+    }
+  </style>
+  <h2>IoT Nexus · Tank</h2>
+  <label
+    >Private pairing code<input type="password" autocomplete="off" id="code"
+  /></label>
+  <button id="pair">Connect this tab</button>
+  <button id="stop">Disconnect</button>
+  <p role="status"></p>
+  <script src="popup.js"></script>
+</html>

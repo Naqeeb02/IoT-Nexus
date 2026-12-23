@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
   GraduationCap,
@@ -87,6 +87,33 @@ function Scenario({ lab }: { lab: LabKey }) {
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
     [reset, confirm] = useState(false);
+  const [code, setCode] = useState("");
+  const [connection, setConnection] = useState<{
+    available: boolean;
+    paired: boolean;
+  }>();
+  const [, clock] = useState(0);
+  useEffect(() => {
+    if (lab !== "water") return;
+    let alive = true;
+    async function update() {
+      try {
+        const v = await api<{ available: boolean; paired: boolean }>(
+          "lab/water/connection",
+        );
+        if (alive) setConnection(v);
+      } catch {
+        if (alive) setConnection(undefined);
+      }
+      if (alive) clock((n) => n + 1);
+    }
+    void update();
+    const t = setInterval(update, 2500);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [lab]);
   const active = data?.devices.find((d) => d.type === selected);
   const paused = data?.phase === "Paused",
     ready = data?.phase === "Ready";
@@ -94,10 +121,15 @@ function Scenario({ lab }: { lab: LabKey }) {
     setBusy(true);
     setNotice("");
     try {
-      const reply = await api<{ id: string } | undefined>(
+      const reply = await api<{ id?: string; code?: string } | undefined>(
         state ? "devices/" + active!.id + "/commands" : "lab/" + lab,
         state ? { state } : body,
       );
+      setCode(reply?.code ?? "");
+      if (reply?.code) {
+        setNotice("Enter the pairing code in the Tinkercad extension.");
+        return;
+      }
       if (reply?.id && active) {
         setNotice("Waiting for acknowledgement…");
         for (let i = 0; i < 32; i++) {
@@ -126,6 +158,23 @@ function Scenario({ lab }: { lab: LabKey }) {
   if (error) return <Failure text={error} retry={retry} />;
   if (!data) return <Pending />;
   const locked = busy || status !== "Live";
+  const ext = !!data.external,
+    water = data.devices.find((d) => d.type === "water"),
+    age = water?.at ? Date.now() - Date.parse(water.at) : Infinity;
+  const link = !connection?.available
+    ? "Bridge unavailable"
+    : !connection.paired
+      ? "Not configured"
+      : !water?.at
+        ? "Waiting for Tinkercad"
+        : status !== "Live" || age >= 10000
+          ? "Disconnected"
+          : age > 4000
+            ? "Stale"
+            : data.tank?.condition === "ERROR"
+              ? "Sensor error"
+              : "Connected";
+  const current = link === "Connected" || link === "Sensor error";
   return (
     <>
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.8fr)_minmax(310px,1fr)] gap-5 items-start">
@@ -145,7 +194,7 @@ function Scenario({ lab }: { lab: LabKey }) {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
-                disabled={locked}
+                disabled={locked || ext}
                 className="btn primary"
                 onClick={() =>
                   send({
@@ -156,7 +205,7 @@ function Scenario({ lab }: { lab: LabKey }) {
                 {ready || paused ? <Play /> : <Pause />}
                 {ready ? "Start simulation" : paused ? "Resume" : "Pause"}
               </button>
-              {!ready && (
+              {!ready && !ext && (
                 <button
                   disabled={locked}
                   className="btn secondary"
@@ -191,9 +240,86 @@ function Scenario({ lab }: { lab: LabKey }) {
               </div>
             </div>
           )}
+          {lab === "water" && !ready && (
+            <div className="border-t border-line p-4 grid gap-2 text-sm">
+              <strong>Data source</strong>
+              <div className="flex gap-2 flex-wrap">
+                <button
+                  className="btn secondary"
+                  disabled={locked || paused || !ext}
+                  aria-pressed={!ext}
+                  onClick={() => send({ action: "source", external: false })}
+                >
+                  Internal Simulator
+                </button>
+                <button
+                  className="btn secondary"
+                  disabled={locked || paused || !connection?.available}
+                  aria-pressed={ext}
+                  onClick={() => send({ action: "source", external: true })}
+                >
+                  {ext ? "Pair again" : "Tinkercad"}
+                </button>
+              </div>
+              {!connection?.available && !ext && (
+                <span className="muted">Bridge unavailable</span>
+              )}
+              {ext && (
+                <>
+                  <strong>{busy ? "Connecting" : link}</strong>
+                  {code && !current && (
+                    <label>
+                      Pairing code (private)
+                      <input
+                        className="w-full"
+                        readOnly
+                        value={code}
+                        onFocus={(e) => e.target.select()}
+                      />
+                    </label>
+                  )}
+                  <span>
+                    Arduino Uno · Last received{" "}
+                    {water?.at ? new Date(water.at).toLocaleString() : "—"}
+                  </span>
+                  {current && data.tank && (
+                    <div>
+                      Distance {data.tank.distance ?? "—"} cm · Pump{" "}
+                      {data.tank.pump} · {data.tank.condition}
+                      <div className="flex gap-3">
+                        {["LOW", "MEDIUM", "FULL"].map((v, i) => (
+                          <span
+                            key={v}
+                            className={
+                              data.tank?.condition === v
+                                ? "font-bold"
+                                : "opacity-50"
+                            }
+                          >
+                            {data.tank?.condition === v
+                              ? ["🔴", "🟡", "🟢"][i]
+                              : "○"}{" "}
+                            {v}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           <LabScene
             lab={lab}
-            devices={data.devices}
+            devices={
+              ext && !current
+                ? data.devices.map((d) => ({
+                    ...d,
+                    value: null,
+                    confirmed: false,
+                  }))
+                : data.devices
+            }
             paused={paused || status !== "Live"}
             select={select}
           />
@@ -213,7 +339,11 @@ function Scenario({ lab }: { lab: LabKey }) {
                 {a}
               </p>
             ))}
-            <p className="muted text-sm">{descriptions[lab]}</p>
+            <p className="muted text-sm">
+              {ext
+                ? "Arduino controls the pump below 30% and stops it at 90%. Local pump automation is suspended."
+                : descriptions[lab]}
+            </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {labs[lab].types.map((type) => {
                 const d = data.devices.find((x) => x.type === type);
@@ -234,7 +364,7 @@ function Scenario({ lab }: { lab: LabKey }) {
                       {catalog[type].label}
                     </span>
                     <strong className="block my-1 tabular-nums wrap-anywhere">
-                      {d ? display(d) : "—"}
+                      {d && (!ext || current) ? display(d) : "—"}
                     </strong>
                     <span
                       className={
@@ -246,7 +376,7 @@ function Scenario({ lab }: { lab: LabKey }) {
                             : "muted")
                       }
                     >
-                      {d?.status ?? "Awaiting start"}
+                      {ext && !current ? link : (d?.status ?? "Awaiting start")}
                     </span>
                   </button>
                 );
@@ -265,12 +395,16 @@ function Scenario({ lab }: { lab: LabKey }) {
               <p className="muted text-sm">
                 Start this scenario to provision its devices and rules.
               </p>
+            ) : ext ? (
+              <p className="muted">
+                Read-only · Adjust the sensor in Tinkercad.
+              </p>
             ) : (
               <Controls
                 key={active.id + active.mode}
                 d={active}
                 send={send}
-                locked={locked || paused}
+                locked={locked || paused || ext}
               />
             )}
             {notice && (
@@ -485,7 +619,11 @@ function Console({
   devices: LabDevice[];
 }) {
   const [filter, setFilter] = useState("");
-  const rows = data.filter((e) => e.topic.endsWith(filter));
+  const rows = data.filter(
+    (e) =>
+      e.topic.endsWith(filter) ||
+      (filter === "telemetry" && e.topic.endsWith("/tank/sample")),
+  );
   return (
     <section className="panel overflow-hidden">
       <header className="flex gap-3 items-center justify-between flex-wrap px-5 py-3">
@@ -517,8 +655,11 @@ function Console({
                 {new Date(e.at).toLocaleTimeString()}
               </time>{" "}
               <span className="text-teal-300">{e.topic.split("/").pop()}</span>{" "}
-              · {devices.find((d) => e.topic.includes(d.id))?.type} ·{" "}
-              {e.message}
+              ·{" "}
+              {e.topic.endsWith("/tank/sample")
+                ? "water"
+                : devices.find((d) => e.topic.includes(d.id))?.type}{" "}
+              · {e.message}
             </summary>
             <p className="text-slate-400 wrap-anywhere">
               {e.topic} · {e.id}

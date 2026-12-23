@@ -9,6 +9,7 @@
   },
   "include": [
     "tests",
+    "tinkercad-bridge",
     "playwright.config.ts",
     "prisma.config.ts",
     "backend/prisma/*.ts"

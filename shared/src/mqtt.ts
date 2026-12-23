@@ -42,6 +42,7 @@ export const settings = z.strictObject({
     .strictObject({
       key: z.enum(["classroom", "home", "water"]),
       paused: z.boolean(),
+      external: z.uuid().optional(),
       resetAt: z.iso.datetime(),
     })
     .optional(),
@@ -69,6 +70,14 @@ export const control = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("configure"), settings }),
 ]);
 export const report = z.strictObject({
+  tank: z
+    .strictObject({
+      level: z.number().nullable(),
+      distance: z.number().nullable(),
+      condition: z.string(),
+      pump: z.string(),
+    })
+    .optional(),
   seed: z.int().nullable().default(null),
   generation: z.int(),
   mode: z.enum(modes),

@@ -77,7 +77,7 @@ it("rotating the signing key invalidates old cookies while new logins work", asy
   });
   expect((await rotated.authenticate(next.token)).user.role).toBe("USER");
 });
-it("connects and records eight finished migrations after two deploys", async () => {
+it("connects and records nine finished migrations after two deploys", async () => {
   await request(app)
     .get("/health/db")
     .expect(200)
@@ -93,6 +93,7 @@ it("connects and records eight finished migrations after two deploys", async () 
     { migration_name: "20261221000800_automation" },
     { migration_name: "20261223001000_incidents" },
     { migration_name: "20261223001100_analytics" },
+    { migration_name: "20261224000100_tank_source" },
   ]);
 });
 it("repeats development fixtures without duplicating relationships", async () => {

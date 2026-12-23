@@ -34,7 +34,16 @@ const probe = randomBytes(24).toString("hex");
 const file = resolve(folder, "staging");
 writeFileSync(
   file,
-  "api:" + api + "\nsimulator:" + sim + "\nprobe:" + probe + "\n",
+  "api:" +
+    api +
+    "\nsimulator:" +
+    sim +
+    "\nprobe:" +
+    probe +
+    "\n" +
+    (existing.MQTT_TANK_PASSWORD
+      ? "tank:" + secret("MQTT_TANK_PASSWORD") + "\n"
+      : ""),
   { mode: 0o600 },
 );
 try {
