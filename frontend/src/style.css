@@ -1,0 +1,147 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter/index.css";
+dialog.editor {
+  margin: auto;
+  width: min(570px, 94vw);
+  max-height: 92dvh;
+  height: auto;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 16px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.editor label {
+  min-width: 0;
+}
+@custom-variant dark (&:where(.dark, .dark *));
+@theme inline {
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+}
+:root {
+  --surface: #fff;
+  --canvas: #f5f8fc;
+  --ink: #102744;
+  --muted: #526780;
+  --line: #dce5f0;
+  --accent: #145bda;
+  --soft: #eaf2ff;
+  --positive: #087965;
+  --negative: #bb3146;
+  font-family: "Inter Variable", system-ui, sans-serif;
+}
+.dark {
+  color-scheme: dark;
+  --surface: #12233c;
+  --canvas: #0a1629;
+  --ink: #edf5ff;
+  --muted: #adbfd6;
+  --line: #293f5c;
+  --accent: #84b7ff;
+  --soft: #193657;
+  --positive: #56dfc6;
+  --negative: #ff9eab;
+}
+body {
+  color: var(--ink);
+  background: var(--canvas);
+  min-height: 100vh;
+}
+button:not(:disabled),
+select {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.65;
+}
+:focus-visible {
+  outline: 3px solid #409bf9;
+  outline-offset: 3px;
+}
+.hero {
+  background:
+    radial-gradient(
+      ellipse at 85% 45%,
+      color-mix(in srgb, #00ccb7 9%, transparent),
+      transparent 49%
+    ),
+    linear-gradient(120deg, var(--surface) 15%, var(--soft));
+}
+.wrap {
+  @apply mx-auto w-full max-w-[1240px] px-5 sm:px-9;
+}
+.muted {
+  color: var(--muted);
+}
+.eyebrow {
+  @apply text-[11px] font-bold tracking-[.16em] uppercase text-positive;
+}
+.panel {
+  @apply rounded-2xl bg-surface border border-line min-w-0;
+  box-shadow: 0 2px 4px #102b5205;
+}
+.tile {
+  @apply size-11 rounded-xl inline-flex items-center justify-center shrink-0 text-accent;
+  background: var(--soft);
+}
+.btn,
+.icon-btn {
+  @apply inline-flex shrink-0 items-center justify-center rounded-xl font-semibold text-sm gap-2 transition-colors;
+}
+.btn {
+  @apply min-h-11 px-4 py-2.5;
+}
+.icon-btn {
+  @apply size-11;
+}
+.btn svg,
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.icon-btn:hover {
+  background: var(--soft);
+}
+.primary {
+  @apply bg-[#165bdb] text-white hover:bg-[#104cb9];
+  box-shadow: 0 3px 7px #165bdb22;
+}
+.secondary {
+  @apply bg-surface border border-line hover:text-accent hover:border-accent;
+}
+.link {
+  @apply text-accent font-semibold text-sm hover:underline underline-offset-4;
+}
+form label {
+  @apply text-sm font-medium;
+}
+input,
+select {
+  @apply rounded-xl border border-line bg-surface px-3 text-base h-11 min-w-0;
+}
+form input {
+  @apply block w-full mt-1.5 font-normal;
+}
+input::placeholder {
+  color: var(--muted);
+}
+dialog {
+  background: #0d2140;
+  color: white;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+}
+dialog::backdrop {
+  background: #06132999;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

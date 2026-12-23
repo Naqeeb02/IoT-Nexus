@@ -1,0 +1,8 @@
+package-lock.json
+dist
+.local
+.native-audit
+backend/src/generated
+test-results
+playwright-report
+coverage

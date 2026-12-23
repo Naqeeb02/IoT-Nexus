@@ -1,0 +1,341 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DeviceKind {
+  SENSOR
+  ACTUATOR
+  HYBRID
+}
+
+enum Connectivity {
+  ONLINE
+  OFFLINE
+  UNKNOWN
+}
+
+enum Comparison {
+  GT
+  GTE
+  LT
+  LTE
+  EQ
+  NE
+}
+
+enum Outcome {
+  SUCCESS
+  FAILURE
+}
+
+enum Severity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model User {
+  active Boolean @default(true)
+  preferences Json @default("{}")
+  passwordHash String?          @db.VarChar(255)
+  sessions     Session[]
+  devices      Device[]
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String           @unique @db.VarChar(254)
+  displayName  String           @db.VarChar(100)
+  roles        UserRole[]
+  commands     Command[]
+  rules        AutomationRule[]
+  activities   ActivityLog[]
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+model Session {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model Role {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String     @unique @db.VarChar(100)
+  users     UserRole[]
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+}
+
+model UserRole {
+  userId     String   @db.Uuid
+  roleId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  assignedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model Location {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String   @unique @db.VarChar(64)
+  name      String   @db.VarChar(100)
+  devices   Device[]
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+model Device {
+  periods DevicePeriod[]
+  events        DeviceEvent[]
+  type          String?              @db.VarChar(32)
+  groupName     String?              @db.VarChar(80)
+  deletedAt     DateTime?            @db.Timestamptz(3)
+  ownerId       String?              @db.Uuid
+  owner         User?                @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  id            String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key           String               @unique @db.VarChar(64)
+  name          String               @db.VarChar(100)
+  kind          DeviceKind
+  locationId    String               @db.Uuid
+  location      Location             @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  configuration DeviceConfiguration?
+  state         DeviceState?
+  sensors       Sensor[]
+  commands      Command[]
+  alerts        Alert[]
+  activities    ActivityLog[]
+  scenarios     ScenarioDevice[]
+  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([ownerId, deletedAt, type])
+  @@index([ownerId, id])
+  @@index([locationId, kind])
+  @@index([kind, id])
+}
+
+model DevicePeriod {
+  id BigInt @id @default(autoincrement())
+  deviceId String @db.Uuid
+  device Device @relation(fields:[deviceId],references:[id],onDelete:Restrict)
+  status String @db.VarChar(24)
+  startedAt DateTime @db.Timestamptz(3)
+  evidenceAt DateTime @db.Timestamptz(3)
+  endedAt DateTime? @db.Timestamptz(3)
+  @@index([deviceId,startedAt])
+}
+
+model DeviceConfiguration {
+  simulation      Json     @default("{}")
+  generation      Int      @default(0)
+  desired         String?  @db.VarChar(16)
+  deviceId        String   @db.Uuid
+  device          Device   @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  enabled         Boolean  @default(false)
+  intervalSeconds Int      @default(60)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@id([deviceId])
+}
+
+model DeviceEvent {
+  messageId  String   @id @db.Uuid
+  deviceId   String   @db.Uuid
+  device     Device   @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  kind       String   @db.VarChar(16)
+  value      String   @db.VarChar(64)
+  observedAt DateTime @db.Timestamptz(3)
+
+  @@index([deviceId, observedAt])
+}
+
+model DeviceState {
+  deviceId     String       @db.Uuid
+  device       Device       @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  connectivity Connectivity @default(UNKNOWN)
+  lastSeenAt   DateTime?    @db.Timestamptz(3)
+  attributes   Json         @default("{}")
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@id([deviceId])
+  @@index([connectivity, lastSeenAt])
+}
+
+model Sensor {
+  minimum   Decimal?         @db.Decimal(20, 6)
+  maximum   Decimal?         @db.Decimal(20, 6)
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  deviceId  String           @db.Uuid
+  device    Device           @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  metric    String           @db.VarChar(64)
+  unit      String           @db.VarChar(24)
+  readings  SensorReading[]
+  rules     AutomationRule[]
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([deviceId, metric])
+}
+
+model SensorReading {
+  messageId  String?  @unique @db.Uuid
+  id         BigInt   @id @default(autoincrement())
+  sensorId   String   @db.Uuid
+  sensor     Sensor   @relation(fields: [sensorId], references: [id], onDelete: Restrict)
+  value      Decimal  @db.Decimal(20, 6)
+  observedAt DateTime @db.Timestamptz(3)
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([sensorId, observedAt])
+  @@index([receivedAt])
+}
+
+model Command {
+  alertChecked Boolean @default(false)
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  deviceId        String           @db.Uuid
+  device          Device           @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  issuedById      String?          @db.Uuid
+  issuedBy        User?            @relation(fields: [issuedById], references: [id], onDelete: Restrict)
+  executionId     String?          @db.Uuid
+  execution       RuleExecution?   @relation(fields: [executionId], references: [id], onDelete: Restrict)
+  action          String           @db.VarChar(80)
+  parameters      Json             @default("{}")
+  sentAt          DateTime?        @db.Timestamptz(3)
+  expiresAt       DateTime?        @db.Timestamptz(3)
+  acknowledgement Acknowledgement?
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@index([deviceId, createdAt])
+  @@index([issuedById])
+  @@index([alertChecked, action, expiresAt])
+  @@index([executionId])
+}
+
+model Acknowledgement {
+  messageId  String?  @unique @db.Uuid
+  commandId  String   @id @db.Uuid
+  command    Command  @relation(fields: [commandId], references: [id], onDelete: Restrict)
+  outcome    Outcome
+  detail     String?  @db.VarChar(500)
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model AutomationRule {
+  definition Json?
+  memory Json @default("{}")
+  lastRunAt DateTime? @db.Timestamptz(3)
+  archivedAt DateTime? @db.Timestamptz(3)
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String          @db.VarChar(100)
+  sensorId   String          @db.Uuid
+  sensor     Sensor          @relation(fields: [sensorId], references: [id], onDelete: Restrict)
+  authorId   String          @db.Uuid
+  author     User            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  comparison Comparison
+  threshold  Decimal?         @db.Decimal(20, 6)
+  action     String          @db.VarChar(80)
+  enabled    Boolean         @default(false)
+  executions RuleExecution[]
+  createdAt  DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([sensorId, enabled])
+  @@index([authorId])
+}
+
+model RuleExecution {
+  alertChecked Boolean @default(false)
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ruleId        String         @db.Uuid
+  rule          AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  observedValue Decimal?        @db.Decimal(20, 6)
+  outcome       Outcome?
+  evidence Json?
+  detail        String?        @db.VarChar(500)
+  executedAt    DateTime       @default(now()) @db.Timestamptz(3)
+  commands      Command[]
+  alerts        Alert[]
+
+  @@index([ruleId, executedAt])
+  @@index([outcome,executedAt])
+  @@index([alertChecked, outcome, executedAt])
+}
+
+model Alert {
+  type String @default("LEGACY") @db.VarChar(40)
+  trackingKey String? @unique @db.VarChar(128)
+  deviceName String? @db.VarChar(100)
+  locationName String? @db.VarChar(100)
+  actual String? @db.VarChar(128)
+  threshold String? @db.VarChar(128)
+  observedAt DateTime? @db.Timestamptz(3)
+  readAt DateTime? @db.Timestamptz(3)
+  acknowledgedAt DateTime? @db.Timestamptz(3)
+  resolutionReason String? @db.VarChar(500)
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  deviceId    String         @db.Uuid
+  device      Device         @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  executionId String?        @db.Uuid
+  execution   RuleExecution? @relation(fields: [executionId], references: [id], onDelete: Restrict)
+  severity    Severity
+  message     String         @db.VarChar(500)
+  resolvedAt  DateTime?      @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([deviceId, createdAt])
+  @@index([executionId])
+  @@index([resolvedAt, severity])
+  @@index([deviceId, readAt])
+}
+
+model ActivityLog {
+  id        BigInt   @id @default(autoincrement())
+  actorId   String?  @db.Uuid
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  deviceId  String?  @db.Uuid
+  device    Device?  @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  action    String   @db.VarChar(100)
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([actorId, createdAt])
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "activity_latest")
+  @@index([deviceId, createdAt])
+  @@index([createdAt])
+}
+
+model SimulationScenario {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String           @unique @db.VarChar(100)
+  durationSeconds Int
+  devices         ScenarioDevice[]
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+model ScenarioDevice {
+  scenarioId String             @db.Uuid
+  scenario   SimulationScenario @relation(fields: [scenarioId], references: [id], onDelete: Restrict)
+  deviceId   String             @db.Uuid
+  device     Device             @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  parameters Json               @default("{}")
+  createdAt  DateTime           @default(now()) @db.Timestamptz(3)
+
+  @@id([scenarioId, deviceId])
+  @@index([deviceId])
+}

@@ -1,0 +1,52 @@
+{
+  "name": "iot-nexus",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "frontend",
+    "backend",
+    "simulator"
+  ],
+  "scripts": {
+    "start": "node scripts/native.mjs",
+    "stop": "node scripts/native.mjs --stop",
+    "mqtt:setup": "node scripts/setup-mqtt.mjs",
+    "test:mqtt": "vitest run tests/mqtt",
+    "auth:setup": "node scripts/setup-auth.mjs",
+    "db:migrate": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "db:seed": "prisma db seed",
+    "test:db": "vitest run tests/database",
+    "typecheck": "tsc --noEmit",
+    "prepare": "npm run generate && npm run build -w shared",
+    "generate": "prisma generate --schema backend/prisma/schema.prisma",
+    "dev": "npm run prepare && concurrently -k -n shared,api,sim,web \"npm run watch -w shared\" \"npm run dev -w backend\" \"npm run dev -w simulator\" \"npm run dev -w frontend\"",
+    "build": "npm run prepare && npm run build -w backend -w simulator -w frontend",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run tests/unit",
+    "test:e2e": "tsx tests/lab/browser.ts",
+    "infra:up": "docker compose up -d --wait",
+    "infra:stop": "docker compose stop"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^24",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^6",
+    "concurrently": "^9",
+    "dotenv": "^17.4.2",
+    "eslint": "^10.17.0",
+    "pg": "^8.23.1",
+    "prettier": "^3",
+    "prisma": "^7",
+    "supertest": "^7",
+    "tsx": "^4",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8",
+    "vitest": "^4"
+  }
+}

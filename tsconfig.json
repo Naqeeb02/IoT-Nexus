@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "noEmit": true
+  },
+  "include": [
+    "tests",
+    "playwright.config.ts",
+    "prisma.config.ts",
+    "backend/prisma/*.ts"
+  ]
+}

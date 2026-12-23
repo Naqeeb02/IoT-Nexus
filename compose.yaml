@@ -1,0 +1,47 @@
+name: iot-nexus
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Copy .env.example to .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Password required}
+      POSTGRES_DB: ${POSTGRES_DB:?Database required}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./infrastructure/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./infrastructure/mosquitto.acl:/mosquitto/config/acl:ro
+      - ./.local/mqtt/passwords:/mosquitto/config/passwords:ro
+      - ./.local/mqtt/mosquitto_pub:/probe/mosquitto_pub:ro
+    environment:
+      XDG_CONFIG_HOME: /probe
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mosquitto_pub",
+          "-h",
+          "127.0.0.1",
+          "-t",
+          "nexus/v1/health/broker",
+          "-m",
+          "ping",
+          "-q",
+          "1",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  pgdata:

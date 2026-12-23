@@ -1,0 +1,52 @@
+.lab-scene {
+  display: block;
+  width: 100%;
+  background: #11243e;
+}
+.lab-scene [role="button"] {
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+.lab-scene [role="button"]:hover,
+.lab-scene [role="button"]:focus-visible {
+  filter: drop-shadow(0 0 6px #3fffe0);
+  outline: none;
+}
+.lab-spin {
+  animation: lab-turn 1.1s linear infinite;
+}
+.lab-pulse {
+  animation: lab-alarm 1s ease-in-out infinite alternate;
+}
+.lab-flow {
+  animation: lab-stream 0.7s linear infinite;
+}
+.lab-fill {
+  transition: transform 0.9s ease;
+}
+.is-paused * {
+  animation-play-state: paused !important;
+  transition: none;
+}
+@keyframes lab-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes lab-alarm {
+  to {
+    filter: drop-shadow(0 0 13px #ff384f);
+    opacity: 0.55;
+  }
+}
+@keyframes lab-stream {
+  to {
+    stroke-dashoffset: -50;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab-scene * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

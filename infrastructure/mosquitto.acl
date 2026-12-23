@@ -1,0 +1,22 @@
+user api
+topic read nexus/+/+/telemetry
+topic read nexus/+/+/status
+topic read nexus/+/+/ack
+topic write nexus/+/+/command
+topic write nexus/v1/config/snapshot
+topic read nexus/v1/config/request
+topic write nexus/v1/health/request
+topic read nexus/v1/health/response
+
+user simulator
+topic write nexus/+/+/telemetry
+topic write nexus/+/+/status
+topic write nexus/+/+/ack
+topic read nexus/+/+/command
+topic read nexus/v1/config/snapshot
+topic write nexus/v1/config/request
+topic read nexus/v1/health/request
+topic write nexus/v1/health/response
+
+user probe
+topic write nexus/v1/health/broker
