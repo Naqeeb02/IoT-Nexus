@@ -6,7 +6,11 @@ An isolated Edge session opened the supplied shared circuit and changed the actu
 
 ## Integrated live test
 
-`tests/lab/live-tank.ts` runs the project extension, the real shared simulator, local bridge, dedicated broker, independent simulator, API, PostgreSQL, Socket.IO and built frontend. It creates a disposable user. It assigns the test code in the extension's browser session programmatically. It does not click through the retail extension installation or popup.
+Version 1.0.2 popup verification in isolated Chromium passed incomplete code, wrong tab, direct original circuit recognition and rejection of a different share link. Opening the original link from the popup started a new paired tab. After simulation started the extension delivered two live messages with a disposable pairing code to an isolated loopback receiver. This check did not publish to the development broker.
+
+`tests/lab/live-tank.ts` runs the project extension, the real shared simulator, local bridge, dedicated broker, independent simulator, API, PostgreSQL, Socket.IO and built frontend. The initial run below used a disposable user and assigned the code directly in browser session storage.
+
+In 1.0.1 the harness now exercises the popup instead. The popup portion passed separately in isolated Chromium with a disposable code. It rejected a short code and an unrelated tab, then recognized the original shared circuit and entered the waiting state. ESLint and type checking passed. The full transport run below predates this popup adjustment.
 
 | Final live observation | Expected                                                 | Actual                           |
 | ---------------------- | -------------------------------------------------------- | -------------------------------- |

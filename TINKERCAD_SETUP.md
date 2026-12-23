@@ -14,6 +14,10 @@ The native Windows installation used for Phase 11C already has the additional br
 
 ## Troubleshooting
 
+- Version 1.0.2 supports **Open and pair the original tank**. Reload the updated extension, enter the private code, expand this option and paste the original Tinkercad share link including its sharecode. Click **Open and pair tank**, then **Simulate** and **Start Simulation** in the new tab. This works from the IoT Nexus tab. Only that new tab is paired. The extension never sends the link to the bridge.
+
+- After updating to 1.0.1, reload the extension from the extensions page and refresh the original shared Tinkercad tab. The popup checks for a responding reader in that tab. A duplicate design has a different identifier. Use the original link and copy the entire 48-character code.
+
 - Bridge unavailable — check the local health link, port 41883, broker and `.local/bridge.log`. A running broker needs a restart to pick up new permissions.
 - Waiting or stale — verify that the target is moving and that the Serial Monitor is printing. Keep the tab visible. Reload the shared circuit after loading the extension. Check extension access to Tinkercad and loopback.
 - Not configured — use **Pair again** after API restart, expiry or switching tabs. A new code supersedes the previous one. Connection state and telemetry are separate.

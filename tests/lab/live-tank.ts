@@ -58,16 +58,21 @@ try {
     .serviceWorkers()
     .find((w) => w.url().endsWith("/worker.js"));
   if (!worker) throw Error("Extension worker missing");
-  await worker.evaluate(async (code) => {
-    const { chrome } = globalThis as unknown as {
-      chrome: {
-        tabs: { query: (q: object) => Promise<{ id: number }[]> };
-        storage: { session: { set: (v: object) => Promise<void> } };
-      };
-    };
-    const [tab] = await chrome.tabs.query({ active: true });
-    await chrome.storage.session.set({ pair: { tab: tab.id, code } });
-  }, code);
+  const popup = await ctx.newPage();
+  await popup.goto(new URL("popup.html", worker.url()).href);
+  const connect = popup.getByRole("button", { name: "Connect this tab" });
+  await popup.locator("#code").fill("short");
+  await connect.click();
+  await expect(popup.getByRole("status")).toContainText("48 characters");
+  await popup.locator("#code").fill(code);
+  await connect.click();
+  await expect(popup.getByRole("status")).toContainText("original shared tank");
+  await circuit.bringToFront();
+  await connect.dispatchEvent("click");
+  await expect(popup.getByRole("status")).toContainText(
+    "Waiting for Tinkercad",
+  );
+  await popup.close();
   let f;
   for (const frame of circuit.frames())
     if (await frame.getByText("Start Simulation", { exact: true }).count())

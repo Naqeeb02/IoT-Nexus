@@ -1,4 +1,8 @@
-/* global chrome,document,crypto,setInterval */
+/* global chrome,document,crypto,setInterval,location */
+chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+  if (message === "identify-tank")
+    reply(/^\/things\/j26pjWaZqnu(?:[-/]|$)/.test(location.pathname));
+});
 // Read only the circuit's serial output. Tinkercad retains a rolling window.
 let node,
   previous = "",
