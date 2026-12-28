@@ -1,5 +1,7 @@
 # IoT Nexus development rules
 
+For Phase 11D use the selected ultrasonic target in the paired circuit only. Keep extension permissions narrow. Send targets through the authenticated API and MQTT. Treat slider input as intent and require a later committed, correlated Arduino observation for confirmation. Keep direct pump commands blocked for the external source.
+
 For Phase 11C preserve the water source boundary. Keep the circuit share code, browser profile, private pairing codes, broker passwords and database backups out of Git. Run the live circuit test only against isolated services. Switch back to internal before rollback. Never merge into master or start Phase 12 without personal approval.
 
 Phase 10B and the accompanying requirements audit are implementation only. Defer execution, migration, builds, tests, report generation and analytical validation to Phase 11B. Follow REQUIREMENTS_AUDIT.md for scope. Use native Windows without WSL. Only stop processes owned by the launcher. Preserve existing records and credentials.

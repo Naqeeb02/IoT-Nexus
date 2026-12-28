@@ -1,5 +1,9 @@
 # Progress
 
+## Phase 11D · Bidirectional Tinkercad control
+
+Created `codex/tinkercad-bidirectional` from cleanup commit `8044009`. The water lab now controls the original circuit's selected ultrasonic target through the existing paired tab. The tank still uses real serial readings, and the sketch controls the pump. No migration, new dependency or browser permission. See [rehearsal steps](TINKERCAD_SETUP.md) and [evidence](TINKERCAD_TEST_REPORT.md). Pending owner rehearsal in the normal browser profile and review of the intermittent fan acknowledgement timeout. Phase 12 remains closed.
+
 ## Maintenance after Phase 11C
 
 The [cleanup report](PROJECT_CLEANUP_REPORT.md) covers removal of obsolete incident handling, smaller pairing queries, bounded polling and reconnect timers, fresh-install fixture setup, storage accounting and regression results. Existing migrations, credentials, simulation behavior and circuit calibration were retained. Pending owner review covers submission contents and the personal demonstration checklist. Phase 12 remains closed.

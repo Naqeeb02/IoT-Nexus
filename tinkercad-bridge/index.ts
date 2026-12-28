@@ -7,6 +7,8 @@ import {
   tankTopics as topics,
   sample,
   grant,
+  tankTarget,
+  tankDistance,
   fresh,
   parseTank,
   stamp,
@@ -23,6 +25,8 @@ export function startBridge(url: string, password: string, port = 41883) {
   });
   const sessions = new Map<string, z.infer<typeof grant>>();
   const seen = new Map<string, number>();
+  type Target = z.infer<typeof tankTarget>;
+  const waiting = new Map<string, (target?: Target) => void>();
   const input = sample.omit({ session: true });
   let ready = false;
   client.on("error", () => {
@@ -32,13 +36,19 @@ export function startBridge(url: string, password: string, port = 41883) {
     ready = false;
   });
   client.on("connect", () =>
-    client.subscribe(topics.grant, { qos: 1 }, (err, acks) => {
+    client.subscribe([topics.grant, topics.target], { qos: 1 }, (err, acks) => {
       ready = !err && acks?.[0]?.qos === 1;
     }),
   );
   client.on("message", (path, data, packet) => {
-    if (path !== topics.grant || packet.retain || data.length > 512) return;
+    if (packet.retain || data.length > 512) return;
     try {
+      if (path === topics.target) {
+        const t = tankTarget.parse(JSON.parse(data.toString()));
+        if (fresh(t.timestamp, 1200)) waiting.get(t.sampleId)?.(t);
+        return;
+      }
+      if (path !== topics.grant) return;
       const g = grant.parse(JSON.parse(data.toString()));
       if (g.expires > Date.now() && g.expires <= Date.now() + 86400000)
         sessions.set(g.digest, g);
@@ -86,12 +96,45 @@ export function startBridge(url: string, password: string, port = 41883) {
         return end(422);
       if (seen.has(data.id)) return end(409);
       seen.set(data.id, Date.now());
+      // Only an in-flight sample from the paired reader can receive a move.
+      // Never queue physical input for a later tab, sample or reconnect.
+      const response = data.controllable
+        ? new Promise<Target | undefined>((resolve) => {
+            const timeout = setTimeout(() => finish(), 650);
+            function finish(t?: Target) {
+              if (t && t.session !== g?.session) return;
+              clearTimeout(timeout);
+              waiting.delete(data.id);
+              resolve(t);
+            }
+            waiting.set(data.id, finish);
+            res.once("close", () => finish());
+          })
+        : undefined;
       await client.publishAsync(
         topics.sample,
         JSON.stringify({ ...data, session: g.session }),
         { qos: 1 },
       );
-      end(204);
+      const target = await response;
+      if (
+        !target ||
+        !ready ||
+        g.expires <= Date.now() ||
+        !fresh(target.timestamp, 1200)
+      )
+        return end(204);
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      res.end(
+        JSON.stringify({
+          id: target.id,
+          distance: tankDistance(target.level),
+          timestamp: target.timestamp,
+        }),
+      );
     } catch {
       end(400);
     }
@@ -99,6 +142,7 @@ export function startBridge(url: string, password: string, port = 41883) {
   server.requestTimeout = 5000;
   server.listen(port, "127.0.0.1");
   function stop() {
+    for (const finish of waiting.values()) finish();
     clearInterval(timer);
     server.close();
     client.end(true);

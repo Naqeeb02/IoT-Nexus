@@ -5,6 +5,7 @@ import {
   catalog,
   labs,
   labRanges,
+  tankLevel,
   report,
   settings,
   ruleInput,
@@ -365,8 +366,17 @@ export function labRouter(
       data: {
         available: transport.tank.available(),
         paired: !!id && transport.tank.paired(id),
+        controllable: !!id && transport.tank.controllable(id),
       },
     });
+  });
+  router.post("/water/target", json({ limit: "1kb" }), async (req, res) => {
+    const { level } = z.strictObject({ level: tankLevel }).parse(req.body);
+    const distance = await transport.tank.move(
+      res.locals.identity.user.id,
+      level,
+    );
+    res.json({ data: { distance }, requestId: res.locals.requestId });
   });
   router.get("/:key", async (req, res) => {
     const data = await labSnapshot(

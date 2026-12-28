@@ -1,5 +1,9 @@
 # IoT Nexus architecture
 
+## Phase 11D
+
+The [paired sensor control](TINKERCAD_INTEGRATION.md) routes a requested water level through Express, Mosquitto and the loopback bridge to the existing reader. The reader drags the selected ultrasonic target using its SVG coordinates. Only Arduino serial observations update persisted level, incidents and the pump display. No browser debugging permission, public listener or schema change is needed.
+
 ## Phase 11C
 
 The [external water source](TINKERCAD_INTEGRATION.md) uses a scoped Manifest V3 extension, authenticated local bridge and dedicated MQTT permissions. Source changes rotate generations for the selected pair. The browser never generates sensor data.

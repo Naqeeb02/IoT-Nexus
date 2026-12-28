@@ -18,6 +18,7 @@ import {
   catalog,
   labs,
   labRanges,
+  tankDistance,
   type LabKey,
   type LabDevice,
 } from "@nexus/shared";
@@ -26,6 +27,73 @@ import { useLab } from "./monitor";
 import { Heading, Pending, Failure } from "./ui";
 import { LabScene } from "./LabScene";
 import { IndividualLab } from "./SimulationLab";
+
+type Connection = {
+  available: boolean;
+  paired: boolean;
+  controllable: boolean;
+};
+function TankSlider({ level, disabled }: { level: number; disabled: boolean }) {
+  const [draft, setDraft] = useState<number>();
+  const [dragging, setDragging] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (draft === undefined || dragging || disabled) return;
+    const timer = setTimeout(async () => {
+      setSending(true);
+      try {
+        const result = await api<{ distance: number }>("lab/water/target", {
+          level: draft,
+        });
+        setNote(
+          `Arduino confirmed ${result.distance} cm for ${draft}% target.`,
+        );
+      } catch (error) {
+        setNote(message(error));
+      } finally {
+        setSending(false);
+        setDraft(undefined);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [draft, dragging, disabled]);
+  const value = draft ?? Math.round(level);
+  return (
+    <div className="grid gap-1 basis-full text-sm">
+      <label htmlFor="external-level" className="font-semibold">
+        Tinkercad water target · {value}% · {tankDistance(value)} cm
+      </label>
+      <input
+        id="external-level"
+        aria-label="Tinkercad water target"
+        className="w-full accent-teal-600"
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={value}
+        disabled={disabled || sending}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDragging(true);
+        }}
+        onLostPointerCapture={() => setDragging(false)}
+        onPointerCancel={() => setDraft(undefined)}
+        onChange={(e) => {
+          setDraft(e.target.valueAsNumber);
+          setNote("");
+        }}
+      />
+      <span role="status">
+        {sending
+          ? "Waiting for the Arduino reading…"
+          : note ||
+            "Move the slider to drag the circuit target. The tank shows measured values."}
+      </span>
+    </div>
+  );
+}
 
 const tabs = [
   ["classroom", "Smart Classroom", GraduationCap],
@@ -88,10 +156,7 @@ function Scenario({ lab }: { lab: LabKey }) {
     [notice, setNotice] = useState(""),
     [reset, confirm] = useState(false);
   const [code, setCode] = useState("");
-  const [connection, setConnection] = useState<{
-    available: boolean;
-    paired: boolean;
-  }>();
+  const [connection, setConnection] = useState<Connection>();
   useEffect(() => {
     if (lab !== "water") return;
     const controller = new AbortController();
@@ -101,7 +166,7 @@ function Scenario({ lab }: { lab: LabKey }) {
       if (pending) return;
       pending = true;
       try {
-        const v = await api<{ available: boolean; paired: boolean }>(
+        const v = await api<Connection>(
           "lab/water/connection",
           undefined,
           "GET",
@@ -109,7 +174,11 @@ function Scenario({ lab }: { lab: LabKey }) {
         );
         if (!signal.aborted)
           setConnection((old) =>
-            old?.available === v.available && old.paired === v.paired ? old : v,
+            old?.available === v.available &&
+            old.paired === v.paired &&
+            old.controllable === v.controllable
+              ? old
+              : v,
           );
       } catch {
         if (!signal.aborted) setConnection(undefined);
@@ -315,6 +384,18 @@ function Scenario({ lab }: { lab: LabKey }) {
                       </div>
                     </div>
                   )}
+                  {link === "Connected" &&
+                    (connection?.controllable && data.tank?.level != null ? (
+                      <TankSlider
+                        level={data.tank.level}
+                        disabled={locked || paused}
+                      />
+                    ) : (
+                      <span className="basis-full">
+                        Select the ultrasonic sensor in Tinkercad and keep its
+                        round target visible. Requires extension 1.1.0 or newer.
+                      </span>
+                    ))}
                 </>
               )}
             </div>
@@ -407,7 +488,8 @@ function Scenario({ lab }: { lab: LabKey }) {
               </p>
             ) : ext ? (
               <p className="muted">
-                Read-only · Adjust the sensor in Tinkercad.
+                Use the water target above or move it in Tinkercad. Arduino
+                controls the pump.
               </p>
             ) : (
               <Controls

@@ -1,4 +1,4 @@
-import { chromium, expect } from "@playwright/test";
+import { chromium, expect, request } from "@playwright/test";
 import { fork } from "node:child_process";
 import { once } from "node:events";
 import { resolve } from "node:path";
@@ -103,6 +103,8 @@ try {
     console.log((await view()).tank);
   };
   await check("LOW", "ON");
+  expect((await post("lab/water/target", { level: 101 })).status()).toBe(400);
+  expect((await post("lab/water/target", { level: 55 })).status()).toBe(409);
   await expect(page.getByTestId("console")).toContainText("Tinkercad");
   const first = await view();
   const sampleStart = new Date().toISOString();
@@ -131,6 +133,66 @@ try {
           condition === "LOW" ? "Tinkercad low water" : "Tinkercad tank full",
         );
   }
+  const slider = page.getByRole("slider", { name: "Tinkercad water target" });
+  await expect(slider).toBeEnabled({ timeout: 12000 });
+  // Use a separate cookie jar while the first user's tank is controllable.
+  const other = await request.newContext();
+  try {
+    const attempt = (path: string, data: object) =>
+      other.post(api + path, {
+        headers: { "X-Nexus-Request": "1" },
+        data,
+      });
+    expect((await attempt("lab/water/target", { level: 40 })).status()).toBe(
+      401,
+    );
+    expect(
+      (
+        await attempt("auth/register", {
+          email: randomUUID() + "@example.org",
+          displayName: "Other tester",
+          password: randomUUID(),
+        })
+      ).status(),
+    ).toBe(201);
+    expect((await attempt("lab/water/target", { level: 40 })).status()).toBe(
+      409,
+    );
+  } finally {
+    await other.dispose();
+  }
+  for (const [level, condition, pump] of [
+    [50, "MEDIUM", "ON"],
+    [95, "FULL", "OFF"],
+    [50, "MEDIUM", "OFF"],
+    [10, "LOW", "ON"],
+  ] as const) {
+    await slider.focus();
+    await slider.press("Home");
+    for (let i = 0; i < Math.floor(level / 10); i++)
+      await slider.press("PageUp");
+    for (let i = 0; i < level % 10; i++) await slider.press("ArrowRight");
+    await expect(
+      page.getByText(
+        new RegExp("Arduino confirmed .* for " + level + "% target"),
+      ),
+    ).toBeVisible({ timeout: 12000 });
+    await check(condition, pump);
+    expect(
+      Math.abs((await view()).tank.distance - (100 - 0.9 * level)),
+    ).toBeLessThanOrEqual(1.5);
+  }
+  await slider.scrollIntoViewIfNeeded();
+  const bounds = await slider.boundingBox();
+  if (!bounds) throw Error("Water slider is hidden");
+  await page.mouse.click(
+    bounds.x + bounds.width - 2,
+    bounds.y + bounds.height / 2,
+  );
+  await expect(
+    page.getByText(/Arduino confirmed .* for 100% target/),
+  ).toBeVisible({ timeout: 12000 });
+  await check("FULL", "OFF");
   const history = async () => {
     const res = await page.request.get(api + "analytics/csv", {
       params: {
@@ -164,6 +226,7 @@ try {
   ).toBeVisible({ timeout: 20000 });
   await button("Internal Simulator").click();
   await expect.poll(async () => (await view()).external).toBe(false);
+  expect((await post("lab/water/target", { level: 50 })).status()).toBe(409);
   await expect(page.getByTestId("device-water")).toContainText("Online", {
     timeout: 20000,
   });

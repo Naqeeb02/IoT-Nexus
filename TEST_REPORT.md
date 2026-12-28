@@ -1,5 +1,11 @@
 # Verification history
 
+## Phase 11D · Water target
+
+Native Windows, dedicated Mosquitto instances and fresh databases on a separate PostgreSQL cluster. PASS for production build, typecheck, lint, 85 unit cases, 37 database/API cases and 16 Edge cases. The first MQTT run passed rotation and tank tests. The unrelated emergency fan flow failed at the acknowledgement assertion. The isolated execution recorded a 15-second timeout without a reply. The unchanged flow passed on its own rerun. The strengthened tank test also passed separately. All three MQTT cases passed across runs. The cause of the intermittent missing reply remains undetermined. Assertions were retained.
+
+The [live circuit check](TINKERCAD_TEST_REPORT.md) is separate from the 141 automated cases. Docker is NOT APPLICABLE.
+
 ## Cleanup regression on Windows
 
 The [cleanup report](PROJECT_CLEANUP_REPORT.md) records the independent install, storage snapshot and launcher checks. Vitest passed 73 unit, 37 database/API and 3 MQTT cases. The broker rotation fixture initially failed with ENOENT. It now creates its own directory and passed on a targeted rerun. Edge passed 16 Playwright cases. The live Chromium tank workflow passed separately, including source restoration. Docker is NOT APPLICABLE.

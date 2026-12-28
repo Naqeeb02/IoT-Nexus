@@ -9,6 +9,8 @@ import {
   sample,
   settings,
   tankTopics,
+  tankDistance,
+  stamp,
   topic,
 } from "@nexus/shared";
 import type { PrismaClient } from "../generated/prisma/client.js";
@@ -22,11 +24,69 @@ export function tankReceiver(
   changed?: (owner: string) => void,
 ) {
   let health = 0;
+  type Pending = {
+    level: number;
+    issued: number;
+    sent?: ReturnType<typeof stamp>;
+    finish: (distance?: number) => void;
+  };
   const grants = new Map<
     string,
-    { owner: string; digest: string; expires: number }
+    {
+      owner: string;
+      digest: string;
+      expires: number;
+      controlAt?: number;
+      pending?: Pending;
+    }
   >();
   const available = () => client.connected && Date.now() - health < 7000;
+  function revoke(id: string) {
+    grants.get(id)?.pending?.finish();
+    grants.delete(id);
+  }
+  function controllable(id: string) {
+    const g = grants.get(id);
+    return (
+      !!g &&
+      available() &&
+      g.expires > Date.now() &&
+      Date.now() - (g.controlAt ?? 0) < 4000
+    );
+  }
+  function move(owner: string, level: number) {
+    const entry = [...grants].find(([, g]) => g.owner === owner);
+    if (!entry || !controllable(entry[0]))
+      throw new ApiError(
+        409,
+        "TANK_NOT_READY",
+        "Pair the updated extension and select the ultrasonic sensor in the running circuit.",
+      );
+    const g = entry[1];
+    if (g.pending)
+      throw new ApiError(
+        409,
+        "TANK_BUSY",
+        "Wait for the previous sensor move.",
+      );
+    return new Promise<number>((resolve, reject) => {
+      const timer = setTimeout(() => finish(), 8000);
+      function finish(distance?: number) {
+        clearTimeout(timer);
+        g.pending = undefined;
+        if (distance === undefined)
+          reject(
+            new ApiError(
+              504,
+              "TANK_UNCONFIRMED",
+              "No matching Arduino reading. Check the selected sensor and try again.",
+            ),
+          );
+        else resolve(distance);
+      }
+      g.pending = { level, issued: Date.now(), finish };
+    });
+  }
   async function publish(
     session: string,
     g: { digest: string; expires: number },
@@ -46,7 +106,7 @@ export function tankReceiver(
       );
     const code = randomBytes(24).toString("hex");
     for (const [id, old] of grants)
-      if (old.owner === owner || old.expires <= Date.now()) grants.delete(id);
+      if (old.owner === owner || old.expires <= Date.now()) revoke(id);
     const g = {
       owner,
       digest: createHash("sha256").update(code).digest("hex"),
@@ -63,7 +123,7 @@ export function tankReceiver(
       const reconnect = !available();
       health = Date.now();
       for (const [id, g] of grants) {
-        if (g.expires < Date.now()) grants.delete(id);
+        if (g.expires < Date.now()) revoke(id);
         else if (reconnect || Math.floor(health / 2000) % 5 === 0)
           await publish(id, g);
       }
@@ -185,6 +245,41 @@ export function tankReceiver(
       return [water.id, pump.id];
     });
     if (!result) return;
+    // Wait for ownership, source, freshness and the telemetry commit above.
+    if (grants.get(packet.session) === g && g.expires > Date.now()) {
+      g.controlAt =
+        packet.controllable && reading.level !== null
+          ? at.getTime()
+          : undefined;
+      const pending = g.pending;
+      if (pending?.sent) {
+        if (
+          packet.moved === pending.sent.id &&
+          at.getTime() > Date.parse(pending.sent.timestamp) &&
+          reading.level !== null &&
+          reading.distance !== null &&
+          Math.abs(reading.distance - tankDistance(pending.level)) <= 1.5
+        )
+          pending.finish(reading.distance);
+      } else if (
+        pending &&
+        controllable(packet.session) &&
+        Date.now() - pending.issued < 3500 &&
+        fresh(packet.timestamp, 600)
+      ) {
+        pending.sent = stamp();
+        client.publish(
+          tankTopics.target,
+          JSON.stringify({
+            ...pending.sent,
+            session: packet.session,
+            sampleId: packet.id,
+            level: pending.level,
+          }),
+          { qos: 1 },
+        );
+      }
+    }
     record(
       tankTopics.sample,
       packet.id,
@@ -196,10 +291,12 @@ export function tankReceiver(
     changed?.(owner);
   }
   return {
+    move,
+    controllable,
     pair,
     receive,
     available,
     paired: (id: string) => (grants.get(id)?.expires ?? 0) > Date.now(),
-    revoke: (id: string) => grants.delete(id),
+    revoke,
   };
 }

@@ -1,5 +1,9 @@
 # IoT Nexus roadmap
 
+## Phase 11D · Bidirectional water control
+
+Use the water lab slider to move the selected Tinkercad ultrasonic target and confirm the returned Arduino observation. Keep the internal simulator independent. Rehearse on the demonstration laptop using the [pairing guide](TINKERCAD_SETUP.md) before any merge. Phase 12 remains on hold.
+
 ## Phase 11C · Feature branch
 
 The optional one-way Tinkercad feed reached the existing tank through MQTT. [Review the remaining manual checks](TINKERCAD_TEST_REPORT.md) before approving a merge. Phase 12 is on hold.

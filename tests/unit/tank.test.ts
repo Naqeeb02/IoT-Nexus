@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { parseTank } from "@nexus/shared";
+import { parseTank, tankDistance, tankLevel } from "@nexus/shared";
+describe("Tinkercad target", () => {
+  it.each([
+    [0, 100],
+    [10, 91],
+    [30, 73],
+    [50, 55],
+    [90, 19],
+    [95, 14.5],
+    [100, 10],
+  ])("maps %d percent to %d cm", (level, distance) => {
+    expect(tankDistance(tankLevel.parse(level))).toBe(distance);
+  });
+  it.each([-1, 101, 0.5, "55", null])("rejects invalid level %s", (level) => {
+    expect(tankLevel.safeParse(level).success).toBe(false);
+  });
+});
 describe("Tinkercad Serial Monitor", () => {
   it.each([
     [100, 0],

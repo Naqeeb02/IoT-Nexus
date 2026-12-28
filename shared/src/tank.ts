@@ -3,6 +3,7 @@ import { envelope } from "./mqtt.js";
 
 export const tankTopics = {
   grant: "nexus/v1/tank/grant",
+  target: "nexus/v1/tank/target",
   sample: "nexus/v1/tank/sample",
   health: "nexus/v1/tank/health",
 };
@@ -14,6 +15,15 @@ export const grant = z.strictObject({
 export const sample = envelope.extend({
   session: z.uuid(),
   line: z.string().max(150),
+  controllable: z.boolean().optional(),
+  moved: z.uuid().optional(),
+});
+export const tankLevel = z.int().min(0).max(100);
+export const tankDistance = (level: number) => (1000 - 9 * level) / 10;
+export const tankTarget = envelope.extend({
+  session: z.uuid(),
+  sampleId: z.uuid(),
+  level: tankLevel,
 });
 export function parseTank(line: string) {
   const error =

@@ -1,4 +1,21 @@
-# Phase 11C · Native Windows verification
+# Tinkercad verification
+
+## Phase 11D · Live control
+
+Ran `npm.cmd run test:tank` with Chromium, extension 1.1.0, a temporary profile, fresh PostgreSQL database, isolated Mosquitto and the original shared simulation. The test first moved Tinkercad directly, then changed the IoT Nexus slider using the keyboard and checked the committed result, pump visualization and connection. The slider test did not use Playwright to move the circuit handle. The paired reader performed that action.
+
+| Requested level | Target distance | Observed serial distance | Measured level | Pump |
+| --------------- | --------------- | ------------------------ | -------------- | ---- |
+| 50% after low   | 55 cm           | 53.8 cm                  | 51.3%          | ON   |
+| 95%             | 14.5 cm         | 13.7 cm                  | 95.9%          | OFF  |
+| 50% after full  | 55 cm           | 53.8 cm                  | 51.3%          | OFF  |
+| 10%             | 91 cm           | 90.3 cm                  | 10.8%          | ON   |
+
+PASS for out-of-range input rejection, an unselected sensor, direct pump denial, external-only history during pairing, disconnect, reload and internal source restoration. The original circuit's SVG and Serial Monitor are external dependencies. Rehearse with the target visible. Changes to Tinkercad or extreme zoom may need recalibration. No normal-profile browser automation was performed.
+
+A second live run with the final pointer handling passed the full workflow. A mouse click at the high end of the frontend slider requested 100% and measured 9.6 cm, 100%, FULL and OFF. The endpoint returned 401 without a session and 409 for a separate authenticated account while the first account was connected. Switching back to Internal Simulator restored live status and preserved both sources in history.
+
+## Phase 11C · Native Windows verification
 
 ## Live feasibility before app changes
 

@@ -14,9 +14,20 @@ flowchart LR
   API -->|Socket.IO| Lab[Existing tank and dashboard]
   API -->|Pairing grant| Broker
   Broker -->|Grant| Bridge
+  Lab -->|Authenticated level request| API
+  API -->|One sample-bound target| Broker
+  Broker -->|Target| Bridge
+  Bridge -->|Paired sample response| Worker
+  Worker -->|Drag selected sensor| Reader
 ```
 
-The dedicated tank account may only read `nexus/v1/tank/grant` and write `nexus/v1/tank/sample` and `nexus/v1/tank/health`. The combined serial sample carries one observation of water and pump. The API binds its opaque session to the authenticated owner's water scenario. The bridge cannot select owner or device identifiers. This keeps external data separate from the simulator's device namespace.
+The tank account reads only `nexus/v1/tank/grant` and `nexus/v1/tank/target` and writes only `nexus/v1/tank/sample` and `nexus/v1/tank/health`. The combined serial sample carries one observation of water and pump. The API binds its opaque session to the authenticated owner's water scenario. The bridge cannot select owner or device identifiers.
+
+## Sensor control
+
+`POST /api/v1/lab/water/target` accepts only an integer `level` from 0 to 100. The server derives ownership from the session. A selected, fresh sensor permits one outstanding request per grant. The next eligible database commit triggers a non-retained QoS 1 target bound to that exact sample and pairing. The bridge waits up to 650 ms on that sample and discards late or mismatched messages. The worker rechecks the tab and pairing before returning the drag request.
+
+The bridge converts percent to centimeters with `100 − 0.9 × level`. Extension 1.1.0 maps that distance into the original inspector's SVG space and dispatches a mouse drag on its visible handle. The inspector geometry is specific to this circuit. Screen pixel rounding and simulated echo timing limit precision. The reader returns the move ID on subsequent serial samples. The API responds with measured distance only after a newer committed reading with that ID falls within 1.5 cm. No match within eight seconds returns HTTP 504. The target is transient and never inserted as a reading.
 
 Selecting the source locks the owner and devices, changes both generations, clears current state and rotates the pairing session. The original device IDs, settings, stored readings and rule definitions remain. The internal simulator stops receiving these devices at its next sync. The API rejects internal reports immediately while external, including packets from the previous generation. Pump commands and automation targeting the external actuator are blocked. Arduino remains in control. External pump transitions are recorded as activity, never as successful Nexus commands.
 

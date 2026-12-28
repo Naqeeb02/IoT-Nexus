@@ -12,6 +12,13 @@ The native Windows installation used for Phase 11C already has the additional br
 6. Stop simulation. Check for stale readings and then disconnection. Restart with the same tab. Review the MQTT console, alerts and reading history. Download a readings CSV covering both sources.
 7. Choose **Internal Simulator** to restore Nexus control. Disconnect the extension. Use `npm.cmd stop` before shutting down Windows.
 
+## Move the sensor from IoT Nexus
+
+1. After upgrading, run `npm.cmd stop` then `npm.cmd start` so the project broker picks up the target ACL. Reload **IoT Nexus · Water tank** in the browser extension manager, check version 1.1.0 and refresh the original circuit. Pair as above.
+2. Arrange the circuit and lab in visible windows. Select the HC-SR04 in the running simulation. Keep its round target visible. Wait a few seconds for **Tinkercad water target** to appear in the lab.
+3. Drag the slider and release, or use the arrow keys. Try 10%, 50%, 95%, then 50%. Expect about 91, 55, 14.5 and 55 cm. Check that the pump stays on at the first midpoint and off at the second. The measured value may differ slightly from the request.
+4. You can still move the handle in Tinkercad. Arduino controls the pump. If confirmation times out, check the actual reading before retrying. Reselect the sensor, enlarge the circuit view and keep the target unobstructed. An older reader can still supply telemetry without slider control.
+
 ## Troubleshooting
 
 - Version 1.0.2 supports **Open and pair the original tank**. Reload the updated extension, enter the private code, expand this option and paste the original Tinkercad share link including its sharecode. Click **Open and pair tank**, then **Simulate** and **Start Simulation** in the new tab. This works from the IoT Nexus tab. Only that new tab is paired. The extension never sends the link to the bridge.

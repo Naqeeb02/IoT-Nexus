@@ -94,6 +94,35 @@ it("requires pairing, filters stale and duplicate packets, forwards equal sample
     await delay(300);
     expect(await send({ ...stamp(), line })).toBe(204);
     await expect.poll(() => rows.length).toBe(3);
+    const request = { ...stamp(), line, controllable: true };
+    const target = { ...stamp(), session, sampleId: request.id, level: 50 };
+    backend.once("message", async () => {
+      for (const payload of [
+        { ...target, id: randomUUID(), session: randomUUID() },
+        { ...target, id: randomUUID(), sampleId: randomUUID() },
+        { ...target, id: randomUUID(), timestamp: new Date(0).toISOString() },
+        { ...target, level: 110 },
+        target,
+      ])
+        await backend.publishAsync(tankTopics.target, JSON.stringify(payload), {
+          qos: 1,
+        });
+    });
+    const response = await fetch(origin + "/sample", {
+      method: "POST",
+      headers: {
+        Origin: "chrome-extension://" + "a".repeat(32),
+        Authorization: key,
+      },
+      body: JSON.stringify(request),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      id: target.id,
+      distance: 55,
+      timestamp: target.timestamp,
+    });
+    expect(await send(request)).toBe(409);
   } finally {
     bridge.stop();
     backend.end(true);

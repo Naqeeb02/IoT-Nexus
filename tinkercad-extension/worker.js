@@ -9,6 +9,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const { pair } = await chrome.storage.session.get("pair");
     if (pair?.tab !== sender.tab.id) return;
     let state = "Bridge unavailable";
+    let move;
     try {
       const response = await fetch("http://127.0.0.1:41883/sample", {
         method: "POST",
@@ -21,12 +22,19 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         : response.status === 401
           ? "Pair again"
           : "Reading rejected";
+      if (response.status === 200) {
+        const target = await response.json();
+        const current = (await chrome.storage.session.get("pair")).pair;
+        if (current?.tab === pair.tab && current.code === pair.code)
+          move = target;
+      }
     } catch {
       /* loopback bridge offline */
     }
     await chrome.storage.session.set({ last: { state, time: Date.now() } });
+    return move;
   })().then(
-    () => reply(true),
+    (move) => reply(move ?? null),
     () => reply(false),
   );
   return true;

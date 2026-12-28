@@ -44,7 +44,7 @@ Open Analytics & reports and apply a time window. Custom inputs use the computer
 
 Analytics is owner-scoped even for administrators. Database sessions use UTC. Legacy timestamps may reflect earlier session offsets.
 
-For live water data see [pairing and troubleshooting](TINKERCAD_SETUP.md), [source isolation](TINKERCAD_INTEGRATION.md) and [circuit evidence](TINKERCAD_TEST_REPORT.md). Return to Internal Simulator before rollback.
+For two-way water control, reload extension 1.1.0 and refresh the shared circuit. Restart launcher-owned services after a broker ACL change. Pair the running circuit, select the ultrasonic sensor and leave its round target visible. Move **Tinkercad water target** in the lab and wait for the measured distance. See [pairing and troubleshooting](TINKERCAD_SETUP.md), [source isolation](TINKERCAD_INTEGRATION.md) and [circuit evidence](TINKERCAD_TEST_REPORT.md). Return to Internal Simulator before rollback.
 
 ## Isolated verification
 
