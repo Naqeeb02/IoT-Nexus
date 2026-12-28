@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import mqtt from "mqtt";
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { once } from "node:events";
 
@@ -13,6 +13,7 @@ it("reloads isolated broker credentials and rejects the superseded password", as
   const port = (socket.address() as { port: number }).port;
   await new Promise<void>((done) => socket.close(() => done()));
   const url = "mqtt://127.0.0.1:" + port;
+  mkdirSync(".local/mqtt", { recursive: true });
   const base = ".local/mqtt/rotation-" + randomUUID();
   const config = base + ".conf";
   const binary = (name: string) =>

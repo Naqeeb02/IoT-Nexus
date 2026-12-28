@@ -13,3 +13,14 @@ test-results/
 .native-audit/
 .DS_Store
 Thumbs.db
+*.dump
+*.backup
+*.bak
+*.bundle
+*.tar
+*.key
+*.pem
+pgdata/
+browser-profile/
+playwright/.auth/
+mosquitto.passwd

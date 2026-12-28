@@ -1,5 +1,9 @@
 # Progress
 
+## Maintenance after Phase 11C
+
+The [cleanup report](PROJECT_CLEANUP_REPORT.md) covers removal of obsolete incident handling, smaller pairing queries, bounded polling and reconnect timers, fresh-install fixture setup, storage accounting and regression results. Existing migrations, credentials, simulation behavior and circuit calibration were retained. Pending owner review covers submission contents and the personal demonstration checklist. Phase 12 remains closed.
+
 ## Phase 11C · Water integration
 
 Verified real serial output before integrating. Implemented optional source switching, Arduino-controlled pump reporting, alert thresholds, activity and reading provenance. Verified live capture, recovery and return to internal simulation on isolated services. Backed up and restored a separate copy before the native upgrade. Review [test limits](TINKERCAD_TEST_REPORT.md) and [personal setup](TINKERCAD_SETUP.md). No merge or Phase 12.

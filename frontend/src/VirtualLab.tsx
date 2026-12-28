@@ -92,25 +92,35 @@ function Scenario({ lab }: { lab: LabKey }) {
     available: boolean;
     paired: boolean;
   }>();
-  const [, clock] = useState(0);
   useEffect(() => {
     if (lab !== "water") return;
-    let alive = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let pending = false;
     async function update() {
+      if (pending) return;
+      pending = true;
       try {
         const v = await api<{ available: boolean; paired: boolean }>(
           "lab/water/connection",
+          undefined,
+          "GET",
+          signal,
         );
-        if (alive) setConnection(v);
+        if (!signal.aborted)
+          setConnection((old) =>
+            old?.available === v.available && old.paired === v.paired ? old : v,
+          );
       } catch {
-        if (alive) setConnection(undefined);
+        if (!signal.aborted) setConnection(undefined);
+      } finally {
+        pending = false;
       }
-      if (alive) clock((n) => n + 1);
     }
     void update();
     const t = setInterval(update, 2500);
     return () => {
-      alive = false;
+      controller.abort();
       clearInterval(t);
     };
   }, [lab]);

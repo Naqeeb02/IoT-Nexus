@@ -44,7 +44,13 @@ function useFeed<T>(lab?: LabKey, alerts = false) {
       ? undefined
       : setInterval(() => setNow(Date.now()), 1000);
     let retry: ReturnType<typeof setTimeout> | undefined;
+    function reconnect() {
+      clearTimeout(retry);
+      setStatus("Reconnecting");
+      if (!socket.active) retry = setTimeout(() => socket.connect(), 2000);
+    }
     socket.on("connect", () => {
+      clearTimeout(retry);
       setStatus("Syncing");
       setEpoch((v) => v + 1);
     });
@@ -60,14 +66,13 @@ function useFeed<T>(lab?: LabKey, alerts = false) {
     );
     socket.on("monitor:unavailable", () => setStatus("Feed unavailable"));
     socket.on("session:expired", expire);
-    socket.on("disconnect", () => {
-      setStatus("Reconnecting");
-      if (!socket.active) retry = setTimeout(() => socket.connect(), 2000);
-    });
+    socket.on("disconnect", reconnect);
     socket.on("connect_error", (err) => {
-      if (err.message === "unauthorized") return expire();
-      setStatus("Reconnecting");
-      if (!socket.active) retry = setTimeout(() => socket.connect(), 2000);
+      if (err.message === "unauthorized") {
+        clearTimeout(retry);
+        return expire();
+      }
+      reconnect();
     });
     socket.connect();
     const controller = new AbortController();

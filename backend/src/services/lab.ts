@@ -148,12 +148,13 @@ async function provision(
     })),
   });
 }
+const membership = (ownerId: string, key: LabKey) => ({
+  scenario: { name: name(ownerId, key) },
+  device: { ownerId, deletedAt: null },
+});
 const members = (db: Prisma.TransactionClient, ownerId: string, key: LabKey) =>
   db.scenarioDevice.findMany({
-    where: {
-      scenario: { name: name(ownerId, key) },
-      device: { ownerId, deletedAt: null },
-    },
+    where: membership(ownerId, key),
     include: {
       device: { include: { configuration: true, state: true, sensors: true } },
     },
@@ -352,9 +353,14 @@ export function labRouter(
 ) {
   const router = Router();
   router.get("/water/connection", async (_req, res) => {
-    const rows = await members(db, res.locals.identity.user.id, "water");
-    const id = settings.parse(rows[0]?.device.configuration?.simulation ?? {})
-      .lab?.external;
+    const row = await db.scenarioDevice.findFirst({
+      where: membership(res.locals.identity.user.id, "water"),
+      select: {
+        device: { select: { configuration: { select: { simulation: true } } } },
+      },
+    });
+    const id = settings.parse(row?.device.configuration?.simulation ?? {}).lab
+      ?.external;
     res.json({
       data: {
         available: transport.tank.available(),
@@ -428,8 +434,7 @@ export function labRouter(
       const ids = rows.map((r) => r.deviceId).sort();
       for (const id of ids)
         await tx.$queryRaw`SELECT id FROM "Device" WHERE id=${id}::uuid FOR NO KEY UPDATE`;
-      const incidents = "trackingKey" in Prisma.AlertScalarFieldEnum;
-      if (incidents && (input.action === "pause" || input.action === "reset")) {
+      if (input.action === "pause" || input.action === "reset") {
         await tx.command.updateMany({
           where: {
             deviceId: { in: ids },
@@ -539,13 +544,7 @@ export function labRouter(
         }
       }
       if (input.action === "reset") {
-        if (incidents) {
-          for (const id of ids) await clearDevice(tx, id, "Scenario reset.");
-        } else
-          await tx.alert.updateMany({
-            where: { deviceId: { in: ids }, ...waterAlerts },
-            data: { resolvedAt: new Date() },
-          });
+        for (const id of ids) await clearDevice(tx, id, "Scenario reset.");
         await tx.automationRule.updateMany({
           where: {
             authorId: ownerId,

@@ -1,5 +1,9 @@
 # Verification history
 
+## Cleanup regression on Windows
+
+The [cleanup report](PROJECT_CLEANUP_REPORT.md) records the independent install, storage snapshot and launcher checks. Vitest passed 73 unit, 37 database/API and 3 MQTT cases. The broker rotation fixture initially failed with ENOENT. It now creates its own directory and passed on a targeted rerun. Edge passed 16 Playwright cases. The live Chromium tank workflow passed separately, including source restoration. Docker is NOT APPLICABLE.
+
 ## Phase 11C · Water bridge
 
 [Live circuit and regression evidence](TINKERCAD_TEST_REPORT.md) covers 129 automated cases across related runs and a separate live Chromium workflow. Earlier results are historical.

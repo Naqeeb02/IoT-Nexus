@@ -27,7 +27,7 @@ import { log } from "./logger.js";
 import { ApiError } from "./errors.js";
 import type { Principal } from "./services/auth.js";
 import { automation } from "./services/automation.js";
-import { record, waterLevel } from "./services/labEvents.js";
+import { record } from "./services/labEvents.js";
 import {
   measurement,
   deviceHealth,
@@ -50,7 +50,6 @@ export function startTransport(
   const client = mqtt.connect(url, mqttOptions("api", password));
   // A running development watcher may still have the pre-migration client.
   const tank = tankReceiver(db, client, changed);
-  const incidents = "trackingKey" in Prisma.AlertScalarFieldEnum;
   const seen = new Map<string, number>();
   function failed(err: unknown) {
     if (
@@ -216,7 +215,7 @@ export function startTransport(
       };
       if (!(lab ? await db.$transaction(saveStatus) : await saveStatus(db)))
         return;
-      if (incidents && !lab?.paused) await deviceHealth(db, deviceId);
+      if (!lab?.paused) await deviceHealth(db, deviceId);
       if (lab)
         record(
           path,
@@ -244,7 +243,7 @@ export function startTransport(
           ],
           skipDuplicates: true,
         });
-        if (incidents && result.count && packet.event === "rfid")
+        if (result.count && packet.event === "rfid")
           await measurement(
             tx,
             deviceId,
@@ -309,7 +308,7 @@ export function startTransport(
           ],
           skipDuplicates: true,
         });
-        if (incidents && result.count && packet.metric !== "motion")
+        if (result.count && packet.metric !== "motion")
           await measurement(
             tx,
             deviceId,
@@ -327,8 +326,6 @@ export function startTransport(
             packet.timestamp,
             packet.metric + " · " + packet.value + " " + packet.unit,
           );
-        if (!incidents && lab?.key === "water" && device.type === "water")
-          await waterLevel(db, deviceId, packet.value, time);
         void engine.wake();
       }
     } else if ("commandId" in packet) {
@@ -390,11 +387,7 @@ export function startTransport(
   let observing = false;
   const timer = setInterval(() => {
     // Renew offline observation only while the monitor is running. Split long gaps.
-    if (
-      ++ticks % 5 === 0 &&
-      !observing &&
-      "active" in Prisma.UserScalarFieldEnum
-    ) {
+    if (++ticks % 5 === 0 && !observing) {
       observing = true;
       void db.$queryRaw`SELECT nexus_observe(p."deviceId")
        FROM "DevicePeriod" p JOIN "DeviceState" s ON s."deviceId"=p."deviceId"
@@ -407,7 +400,7 @@ export function startTransport(
           observing = false;
         });
     }
-    if (incidents && !collecting) {
+    if (!collecting) {
       collecting = true;
       void collectOutcomes(db)
         .catch(failed)
@@ -433,8 +426,7 @@ export function startTransport(
       .then(async (rows) => {
         for (const owner of new Set(rows.map((r) => r.device.ownerId)))
           changed?.(owner);
-        if (incidents)
-          for (const row of rows) await deviceHealth(db, row.deviceId);
+        for (const row of rows) await deviceHealth(db, row.deviceId);
       })
       .catch(failed);
   }, 1000);
@@ -503,7 +495,7 @@ export function startTransport(
         await tx.$queryRaw`SELECT set_config('nexus.actor',${user.id},true)`;
         await tx.$queryRaw`SELECT set_config('nexus.lifecycle',${input.action},true)`;
         await tx.$queryRaw`SELECT id FROM "Device" WHERE id=${deviceId}::uuid FOR NO KEY UPDATE`;
-        if (incidents && input.action === "stop")
+        if (input.action === "stop")
           await clearDevice(tx, deviceId, "Simulation stopped.");
         return tx.deviceConfiguration.update({
           where: { deviceId, device: { ownerId: d.ownerId, deletedAt: null } },

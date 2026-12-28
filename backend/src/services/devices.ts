@@ -34,8 +34,7 @@ export function deviceService(
           },
           data: { deletedAt: new Date() },
         });
-        if (rows.length && "trackingKey" in Prisma.AlertScalarFieldEnum)
-          await clearDevice(tx, id, "Device archived.");
+        if (rows.length) await clearDevice(tx, id, "Device archived.");
         return rows;
       });
       if (!result.length) throw missing();
@@ -94,11 +93,7 @@ export function deviceService(
                   create: { code, name: input.location },
                 });
           const fields = { key, name, groupName, locationId: site.id };
-          if (
-            current &&
-            !enabled &&
-            "trackingKey" in Prisma.AlertScalarFieldEnum
-          ) {
+          if (current && !enabled) {
             await tx.$queryRaw`SELECT id FROM "Device" WHERE id=${current.id}::uuid FOR NO KEY UPDATE`;
             await clearDevice(tx, current.id, "Device disabled.");
           }
