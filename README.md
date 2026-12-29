@@ -12,7 +12,7 @@ The launcher reuses recognized services and checks PostgreSQL (5432), MQTT (1883
 
 1. Use native Windows x64 with Node.js and npm (cleanup used Node 26 and npm 11). Run `npm.cmd ci` to install the locked workspaces, generate Prisma and build shared types. Docker is optional and inactive. WSL is unnecessary.
 2. The single-command launcher expects machine-local infrastructure outside Git. Provision PostgreSQL 17 binaries under `.local/node_modules/@embedded-postgres/windows-x64/native/bin` and Mosquitto with its DLLs and password utility under `.local/broker`. For a new installation only, initialize an **empty** cluster at `.local/data` with password authentication, start it on loopback and create a dedicated role and database. Never initialize over an existing cluster.
-3. Copy `.env.example` to `.env` only if absent. Set matching PostgreSQL parameters and DATABASE_URL. Keep local TCP services on loopback. Run `npm.cmd run auth:setup` for missing secrets. On first provisioning with Mosquitto stopped, run `npm.cmd run mqtt:setup`. For optional external water input follow [Tinkercad setup](TINKERCAD_SETUP.md).
+3. Copy `.env.example` to `.env` only if absent. Set matching PostgreSQL parameters and DATABASE_URL. Keep local TCP services on loopback. Run `npm.cmd run auth:setup` for missing secrets. On first provisioning with Mosquitto stopped, run `npm.cmd run mqtt:setup`. For optional external water input follow [Tinkercad setup](#tinkercad-setup).
 4. With PostgreSQL up and application watchers stopped, check `npm.cmd run db:status`. Back up existing data before any upgrade. Apply reviewed migrations with `npm.cmd run db:migrate` and `npm.cmd run prepare`. This revision expects nine migrations. For a new disposable demonstration database only, `npm.cmd run db:seed` creates development fixtures. Never reset or reseed an existing installation.
 5. Start the application as above. For foreground development with infrastructure already running and background app processes stopped, `npm.cmd run dev` watches shared, backend, simulator and frontend code. Stop it with Ctrl+C.
 
@@ -44,7 +44,12 @@ Open Analytics & reports and apply a time window. Custom inputs use the computer
 
 Analytics is owner-scoped even for administrators. Database sessions use UTC. Legacy timestamps may reflect earlier session offsets.
 
-For two-way water control, reload extension 1.1.0 and refresh the shared circuit. Restart launcher-owned services after a broker ACL change. Pair the running circuit, select the ultrasonic sensor and leave its round target visible. Move **Tinkercad water target** in the lab and wait for the measured distance. See [pairing and troubleshooting](TINKERCAD_SETUP.md), [source isolation](TINKERCAD_INTEGRATION.md) and [circuit evidence](TINKERCAD_TEST_REPORT.md). Return to Internal Simulator before rollback.
+## Tinkercad setup
+
+1. On a new installation with MQTT configured, stop Mosquitto and run `npm.cmd run tank:setup` once. Skip this step if the tank account already exists. Run `npm.cmd start` and check [bridge health](http://127.0.0.1:41883/health).
+2. In Edge or Chrome, enable developer mode in Extensions and load the unpacked `tinkercad-extension` folder. Reload the extension after updates. Open the original shared circuit, start the simulation and open the Serial Monitor.
+3. In **Simulation Lab**, start **Smart Water Management** and choose **Tinkercad**. Copy the private pairing code. With the circuit tab active, open the extension, paste the code and choose **Connect this tab**.
+4. Select the ultrasonic sensor and leave its round target visible. Move **Tinkercad water target** in the lab and wait for the measured distance. Arduino controls the pump. To return to the built-in simulation, select **Internal Simulator** and disconnect the extension.
 
 ## Isolated verification
 
@@ -63,5 +68,3 @@ npm.cmd run test:e2e
 ```
 
 For the separate live check, free port 41883, supply the private original circuit link through TANK_LINK and provide the Playwright Chromium binary. Run `npm.cmd run test:tank` against isolated services only. Keep links, pairing codes, profiles and logs private.
-
-See [architecture](ARCHITECTURE.md), [contracts](docs/CONTRACTS.md), [database](docs/DATABASE.md), [roadmap](PROJECT_PLAN.md), [progress](PROGRESS.md), [development rules](AGENTS.md), [test history](TEST_REPORT.md), [audit](FINAL_AUDIT.md) and [cleanup and submission](PROJECT_CLEANUP_REPORT.md).
